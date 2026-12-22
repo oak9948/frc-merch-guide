@@ -10,7 +10,7 @@ Look up a team's merch: photos, what it sold for, what it was traded for and wha
 
 Prices are estimates. They come from auction sales and logged trades, set at the level of ordinary auctions in late 2026. The site explains how close they get.
 
-Each photo belongs to the person who took it, and every photo says whose it is. If something here is yours and you would like it removed, [open an issue](https://github.com/oak9948/frc-merch-guide/issues).
+Each photo belongs to the person who took it, and the Discord username of whoever shared it is written on the picture. If something here is yours and you would like it removed, [open an issue](https://github.com/oak9948/frc-merch-guide/issues).
 
 This is a hobby project. It isn't connected to FIRST or to any team.
 
