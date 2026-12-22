@@ -560,6 +560,8 @@
 ["P0436","3128","shirt",0,"navy","cube narwhal Aluminum Narwhals, sponsors on back","2024",3,43,734,1154,730,274,"2024"],
 ["P0438","3128","shirt",0,"black","purple narwhal Aluminum Narwhals, sponsors on back","2023",0,43,0,309,702,285,"Charged Up 2023"],
 ["P0439","3128","shirt",0,"navy","cartoon narwhal Aluminium Narwhals, sponsors on back","2025",10,43,0,0,655,305,"seasonal team shirt 2025"],
+["D-130","3128","shirt",0,"navy","narwhal knight with red feather and shield","",38,119,943,0,589,339,""],
+["D-131","3128","shirt",0,"navy","astronaut narwhal with 3128 flag and stars","",38,119,461,0,478,418,""],
 ["P0441","3132","shirt",0,"yellow","Australia outline 3132, Thunder Down Under","",3,43,0,1432,730,274,""],
 ["D-7","3161","shirt",0,"black","3161 repeated down the front in white and gold","",41,103,0,1072,534,374,""],
 ["P0444","3211","shirt",0,"blue","small Y Team 3211, 12 Years on back","2022",12,44,0,424,550,364,"12 years (for some reason) 2022"],
@@ -1171,6 +1173,7 @@
 ["D-50","1690","jacket",0,"black","fleece, blue Orbit 1690 stitched on back","",56,107,731,0,387,516,"Jacket"],
 ["D-9","1706","jacket",0,"blue","small RR 1706 hexagon logo, black sides","",41,103,431,600,429,467,"Jacket"],
 ["P0260","2096","jacket",0,"black","yellow radiation symbol, big #2096 on back","",3,88,734,1192,730,274,"Jacket"],
+["D-132","3128","jacket",0,"navy","hooded windbreaker, white stripes, embroidered narwhal circle logo","",38,119,0,0,457,437,"Jacket"],
 ["P0490","3506","jacket",0,"white","small Yeti 3506 logo, dark piping","2025",3,88,0,1470,730,274,"Windbreaker 2025"],
 ["P0593","4788","jacket",1,"black","white robot CAD drawing on back, CAN'T CONTROL, sponsors","2024",0,88,680,0,582,344,"Zip Jacket CAD 2024"],
 ["P0681","5553","jacket",0,"red","Robo'Lyon 5553 lion, FRANCE on back","",3,89,647,1024,730,274,"Jacket"],
@@ -1324,6 +1327,7 @@
 ["P0379","2710","pants",0,"black","JetStream down left leg, 27 and 10 on back pockets","2025",0,100,391,600,454,440,"Jeans Custom 2025"],
 ["P0380","2710","pants",0,"black","white JetStream lettering down left thigh","2025",0,100,1336,600,491,408,"Joggers 2025"],
 ["P0381","2710","pants",0,"black","JetStream in game-themed letters down left thigh","2026",0,101,479,1120,477,420,"Joggers Rebuilt Custom 2026"],
+["D-133","3128","pants",0,"navy","white plaid pajama pants with narwhal and 3128","",38,119,0,441,627,319,"Pants"],
 ["P0541","4096","pants",0,"navy","orange FRC 4096 logo on chest and back","",0,101,782,600,434,460,"Coveralls"],
 ["P0646","5414","pants",0,"black","split joggers with repeated P logos","",0,101,0,1120,475,421,"Joggers Split Pearadox"],
 ["P0707","5727","pants",0,"black","green Omegabytes logo down one leg","",0,101,960,1120,517,387,"Joggers"],
@@ -1341,5 +1345,6 @@
 ["F-070","2056","other",0,"white","2056 gear logo on bottle","",3,101,391,600,387,516,"Bottle"],
 ["D-81","4635","other",0,"black","tote bag with ghost in red circle, BOTBUSTERS 4635","",45,112,938,578,469,427,"Small item"],
 ["F-106","5406","other",0,"black","bottle with Celt-X Celtic knot logo","",3,102,520,0,548,365,"Water Bottle"],
-["F-117","9659","other",0,"white","tote with Vikings 9659 and robot doodle","",3,102,0,0,516,387,"Tote"]
+["F-117","9659","other",0,"white","tote with Vikings 9659 and robot doodle","",3,102,0,0,516,387,"Tote"],
+["D-134","KansasCity","other",0,"silver","six Kansas City event pins with skyline, 2011 to 2017","",36,119,631,441,880,186,"Small item"]
 ]
