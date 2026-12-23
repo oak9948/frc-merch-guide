@@ -37,7 +37,19 @@ const counts=(()=>{
 const once=new Set();
 // a page view, or something people did (counted once per visit to the page, so typing doesn't add up)
 const seen=(path,title)=>counts.on&&counts.send({path,title});
-const did=(name,title)=>{if(!counts.on||once.has(name))return;once.add(name);counts.send({path:name,title,event:true})};
+// Events go out a few at a time, because GoatCounter turns away bursts. Leaving the page sends whatever is left.
+const line=[];let pump=0;
+const next=()=>{const v=line.shift();if(v)counts.send(v);else{clearInterval(pump);pump=0}};
+const did=(name,title)=>{if(!counts.on||once.has(name)||once.size>=200)return;once.add(name);line.push({path:name,title,event:true});if(!pump){next();pump=setInterval(next,400)}};
+// Details wait until someone has stopped typing for two seconds, so half-typed numbers aren't counted.
+const waiting=new Map();
+const settle=(k,f,ms=2000)=>{if(!counts.on)return;clearTimeout(waiting.get(k)?.t);waiting.set(k,{f,t:setTimeout(()=>{waiting.delete(k);f()},ms)})};
+const leaving=()=>{for(const[k,w]of[...waiting]){clearTimeout(w.t);waiting.delete(k);w.f()}while(line.length)counts.send(line.shift())};
+addEventListener('pagehide',leaving);document.addEventListener('visibilitychange',()=>{if(document.hidden)leaving()});
+// how long the page was really on screen
+if(counts.on){let on=0;const T=[[30,'30s'],[120,'2m'],[300,'5m'],[900,'15m']],iv=setInterval(()=>{if(document.hidden)return;on+=5;while(T.length&&on>=T[0][0]){const x=T.shift()[1];did('stay/'+x,`Stayed ${x} or longer`)}if(!T.length)clearInterval(iv)},5000)}
+// Only team numbers on file are counted, never what was typed.
+const known=v=>teams(v).filter(t=>NAME[t]).sort((a,b)=>a-b).join('x');
 const tname=id=>teams(id).map(t=>NAME[t]).filter(Boolean).join(' and ');
 const bp=(id,c='')=>isTeam(id)?`<a class="bp ${c}" href="#team-${esc(id)}">${esc(id)}</a>`:`<span class="bp ${c}">${esc(String(id).replace(/^event:/,'')||'Other')}</span>`;
 
@@ -81,7 +93,7 @@ const ph=p=>`<button type="button" class="ph" data-p="${p.i}" style="--r:${(p.w/
 const eye=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const c=e.target;c.style.backgroundImage=`url(p/${c.dataset.s.padStart(3,'0')}.jpg)`;eye.unobserve(c)}),{rootMargin:'400px'});
 const lazy=r=>all('.crop[data-s]',r).forEach(c=>c.style.backgroundImage||eye.observe(c));
 function openPhoto(p){
-  did('photo-opened','Opened a photo');
+  did('photo-opened','Opened a photo');did('photo/'+p.code,`Photo: ${p.team} ${what(p)}`);
   const sold=D.sales.filter(s=>s.code===p.code);
   $('dlg').innerHTML=`<button class="xx" type="button" data-close aria-label="Close">×</button><div class="dp">${pic(p)}</div>
   <div class="dx"><h2 id="d-h">${esc(p.team)} ${esc(tname(p.team))}</h2><p><b>${esc(what(p))}</b>${p.words?'. '+esc(p.words[0].toUpperCase()+p.words.slice(1)):''}.</p>
@@ -120,7 +132,7 @@ function wall(){
   const at=e=>{const b=img.getBoundingClientRect(),k=Math.max(b.width/w.w,b.height/w.h),x=(e.clientX-b.left)/k,y=(e.clientY-b.top)/k,c=Math.floor(x/(w.w/w.c)),r=Math.floor(y/(w.h/w.r));return{t:w.t[r*w.c+c],x:e.clientX-b.left,y:e.clientY-b.top}};
   $('wall').onpointermove=e=>{const a=at(e),n=$('wall-n');n.hidden=!a.t;if(!a.t)return;n.textContent=a.t;n.style.left=Math.max(40,Math.min(a.x,img.clientWidth-40))+'px';n.style.top=Math.max(50,a.y)+'px'};
   $('wall').onpointerleave=()=>$('wall-n').hidden=true;
-  $('wall').onclick=e=>{const a=at(e);if(a.t)location.hash='team-'+a.t}
+  $('wall').onclick=e=>{const a=at(e);if(a.t){did('found/wall','Opened a team from the photo wall');location.hash='team-'+a.t}}
 }
 
 /* ---------- one team ---------- */
@@ -194,7 +206,7 @@ function lookUp(v){
   const w=t.filter(x=>!SKIP.has(x));if(!w.length)return'';
   const hit=D.photos.filter(p=>w.every(x=>inText(x,p.text+' '+p.year+' '+plain(PT[p.type])+(p.cad?' cad':'')))),ids=new Set(hit.map(p=>p.team));
   if(ids.size===1&&isTeam(hit[0].team))return itemLink(readItem(hit[0].team,w));
-  if(ids.size){$('p-q').value=v.trim().toLowerCase();$('p-t').value=$('p-c').value='';$('p-cad').checked=false;shown=48;drawPhotos();return found.length?'photos':''}
+  if(ids.size){$('p-q').value=v.trim().toLowerCase();$('p-t').value=$('p-c').value='';$('p-cad').checked=false;shown=48;drawPhotos();notePhotos();return found.length?'photos':''}
   return''
 }
 const inText=(w,t)=>new RegExp('\\b'+w+(/^\d+$/.test(w)?'(?!\\d)':'')).test(t);
@@ -278,22 +290,32 @@ function nums(){
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
 }
 const drawTrade=()=>{side('give');side('get');nums()};
-const keep=()=>{did('trade-changed','Put a trade in the checker');old=copyOf(S);$('undo').disabled=false};
+// Counts each item someone puts in, on its own. Not counted: the example, items left from last time, cash amounts, own prices.
+const tradeKeys=()=>['give','get'].flatMap(n=>S[n].flatMap(it=>{
+  if(it.type==='cash')return[[`trade/${n}/cash`,`Trade: ${n} cash`]];const t=known(it.team);if(!t)return[];
+  return[[`trade/${n}/${t}/${[it.type,...it.flags.slice().sort()].join('+')}`,`Trade: ${n} ${t} ${TY[it.type]}${it.flags.map(f=>', '+TAG[f]).join('')}`],...(it.size?[[`trade/size/${it.size}`,'Trade: size '+SZ[it.size]]]:[]),...(it.own!==''?[['trade/used/own-price','Trade: set an own price']]:[]),...(+it.nam>0?[['trade/used/nam','Trade: went by a NAM score']]:[]),...(it.buy?[['trade/used/new-price','Trade: set a price for buying it new']]:[])]}));
+const oldKeys=new Set(); // filled in load(), once team numbers are known
+const skipKeys=()=>tradeKeys().forEach(k=>oldKeys.add(k[0]));
+// The whole trade is counted once it has sat unchanged for 15 seconds, is copied, or the page is left
+const wholeTrade=()=>{if(!D||!tradeKeys().some(k=>!oldKeys.has(k[0])))return;const sd=n=>S[n].map(it=>it.type==='cash'?['cash','cash']:known(it.team)&&[[known(it.team),it.type,...it.flags.slice().sort()].join('+')+(it.qty>1?'*'+it.qty:''),`${it.qty>1?it.qty+' ':''}${known(it.team)} ${TY[it.type]}`]).filter(Boolean).sort((a,b)=>a[0]<b[0]?-1:1).slice(0,8),a=sd('give'),b=sd('get');
+  if(a.length&&b.length)did(`trade/whole/${a.map(x=>x[0]).join(',')}/for/${b.map(x=>x[0]).join(',')}`,`Whole trade: ${a.map(x=>x[1]).join(' and ')} for ${b.map(x=>x[1]).join(' and ')}`)};
+const noteTrade=()=>{settle('whole',wholeTrade,15000);settle('trade',()=>{if(!D)return;const l=tradeKeys().filter(k=>!oldKeys.has(k[0]));if(!l.length)return;l.forEach(k=>did(...k));const v=judge()[0];did('trade/result/'+v.toLowerCase().replace(/[^a-z]+/g,'-'),'Trade result: '+v)})};
+const keep=()=>{noteTrade();did('trade-changed','Put a trade in the checker');old=copyOf(S);$('undo').disabled=false};
 const put=(n,it)=>{keep();const e=JSON.stringify(S)===JSON.stringify(EXAMPLE);if(e)S={give:[],get:[]};S[n].push(it);drawTrade()};
 for(const n of['give','get']){
-  $(n).addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;did('trade-changed','Put a trade in the checker');const it=S[n][+e.target.closest('.it').dataset.i];let v=e.target.value;if(k==='team'){const m=v.match(/^\s*(\d+(?:x\d+)*)\s+\D/i);if(m)e.target.value=v=m[1]}it[k]=k==='qty'?Math.max(1,Math.min(20,+v||1)):v;nums()});
+  $(n).addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;noteTrade();did('trade-changed','Put a trade in the checker');const it=S[n][+e.target.closest('.it').dataset.i];let v=e.target.value;if(k==='team'){const m=v.match(/^\s*(\d+(?:x\d+)*)\s+\D/i);if(m)e.target.value=v=m[1]}it[k]=k==='qty'?Math.max(1,Math.min(20,+v||1)):v;nums()});
   $(n).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.it').dataset.i;
-    if(b.dataset.f){const f=S[n][i].flags,k=f.indexOf(b.dataset.f);k<0?f.push(b.dataset.f):f.splice(k,1);b.setAttribute('aria-pressed',k<0);nums();return}
+    if(b.dataset.f){noteTrade();const f=S[n][i].flags,k=f.indexOf(b.dataset.f);k<0?f.push(b.dataset.f):f.splice(k,1);b.setAttribute('aria-pressed',k<0);nums();return}
     if('x'in b.dataset){keep();S[n].splice(i,1);drawTrade()}})
 }
 document.querySelector('.sides').addEventListener('click',e=>{const b=e.target.closest('[data-add],[data-cash]');if(!b)return;const n=b.dataset.add||b.dataset.cash;keep();S[n].push(b.dataset.cash?item('','cash',{own:'20'}):item());drawTrade();$(`${n}-${S[n].length-1}-${b.dataset.cash?'own':'team'}`)?.focus()});
-$('swap').onclick=()=>{keep();S={give:S.get,get:S.give};drawTrade()};
+$('swap').onclick=()=>{waiting.get('trade')?.f();waiting.get('whole')?.f();keep();S={give:S.get,get:S.give};skipKeys();did('trade-swapped','Swapped the sides of a trade');drawTrade()};
 $('clear').onclick=()=>{keep();S={give:[item()],get:[item()]};drawTrade();$('give-0-team').focus()};
 $('undo').onclick=()=>{if(old){S=old;old=null;$('undo').disabled=true;drawTrade()}};
 $('copy').onclick=async()=>{
   const line=it=>it.type==='cash'?usd(+it.own||0)+' cash':`${it.qty>1?it.qty+' ':''}${it.team||'?'} ${TY[it.type]}${it.flags.length?' ('+it.flags.map(f=>TAG[f]||f).join(', ')+')':''}${it.size?', '+SZ[it.size]:''}, about ${usd(price(it).v)}${namOf(it)?', NAM '+one(namOf(it)):''}`;
   const t=`Give (about ${usd(total(S.give))}):\n${S.give.map(i=>'- '+line(i)).join('\n')}\nGet (about ${usd(total(S.get))}):\n${S.get.map(i=>'- '+line(i)).join('\n')}\n${judge().join('. ')}`;
-  try{await navigator.clipboard.writeText(t);did('trade-copied','Copied a trade as text');toast('Copied. Paste it anywhere.')}catch{toast('Copying was blocked by the browser.')}
+  try{await navigator.clipboard.writeText(t);did('trade-copied','Copied a trade as text');wholeTrade();toast('Copied. Paste it anywhere.')}catch{toast('Copying was blocked by the browser.')}
 };
 
 /* ---------- photo index ---------- */
@@ -305,8 +327,15 @@ function drawPhotos(){
   $('p-n').textContent=found.length?`${plural(found.length,'photo')}${found.length>shown?`, first ${shown} shown`:''}.`:'No photos match. Try fewer filters.';
   $('gal').innerHTML=found.slice(0,shown).map(ph).join('');$('p-more').hidden=found.length<=shown;lazy($('gal'))
 }
-$('pf').addEventListener('input',()=>{did('photos-filtered','Searched or filtered photos');shown=48;drawPhotos()});$('pf').onsubmit=e=>e.preventDefault();
-$('p-more').onclick=()=>{const n=shown;shown+=96;$('gal').insertAdjacentHTML('beforeend',found.slice(n,shown).map(ph).join(''));lazy($('gal'));$('p-more').hidden=found.length<=shown;$('p-n').textContent=`${plural(found.length,'photo')}${found.length>shown?`, first ${shown} shown`:''}.`;$('gal').children[n]?.focus()};
+// words are counted only if the photo index itself uses them
+let vocab;const notePhotos=()=>settle('photos',()=>{if(!D)return;const q=$('p-q').value.toLowerCase(),t=$('p-t').value,c=$('p-c').value,id=known(q.replace(/\b(19|20)\d\d\b/g,' '));
+  vocab??=new Set(D.photos.flatMap(p=>p.find.split(/[^a-z0-9-]+/)));
+  if(id)did('photos/team/'+id,'Photo search: team '+id);
+  q.split(/[^a-z0-9-]+/).filter(w=>(/^[a-z-]{3,}$/.test(w)||/^(19|20)\d\d$/.test(w))&&vocab.has(w)).forEach(w=>did('photos/word/'+w,'Photo search: '+w));
+  if(t)did('photos/type/'+t,'Photo filter: '+PT[t]);if(c)did('photos/colour/'+c.replace(/\W+/g,'-'),'Photo filter: '+c);if($('p-cad').checked)did('photos/cad','Photo filter: robot drawings');
+  if(!found.length)did('photos/none'+(id?'/'+id:''),'Photo search found nothing'+(id?': team '+id:''))});
+$('pf').addEventListener('input',()=>{notePhotos();did('photos-filtered','Searched or filtered photos');shown=48;drawPhotos()});$('pf').onsubmit=e=>e.preventDefault();
+$('p-more').onclick=()=>{did('more/photos','Showed more photos');const n=shown;shown+=96;$('gal').insertAdjacentHTML('beforeend',found.slice(n,shown).map(ph).join(''));lazy($('gal'));$('p-more').hidden=found.length<=shown;$('p-n').textContent=`${plural(found.length,'photo')}${found.length>shown?`, first ${shown} shown`:''}.`;$('gal').children[n]?.focus()};
 
 /* ---------- sales and trades ---------- */
 let sN=36,tN=24;
@@ -319,9 +348,12 @@ function drawSales(){
   $('t-n').textContent=tr.length?plural(tr.length,'trade')+'. Red is one side, blue is the other.':'No trades match.';
   $('trades').innerHTML=tr.slice(0,tN).map(tradeRow).join('');$('t-more').hidden=tr.length<=tN
 }
-$('sf').addEventListener('input',()=>{did('sales-filtered','Searched or filtered sales');sN=36;tN=24;drawSales()});$('sf').onsubmit=e=>e.preventDefault();
-$('s-more').onclick=()=>{sN+=72;drawSales()};$('t-more').onclick=()=>{tN+=48;drawSales()};
-$('want-more').onclick=()=>{wantN+=30;drawWant()};
+const noteSales=()=>settle('sales',()=>{if(!D)return;const id=known($('s-q').value),t=$('s-t').value,o=$('s-o').value;
+  if(id){did('sales/team/'+id,'Sales search: team '+id);if($('s-more').hidden&&!$('sales').children.length)did('sales/none/'+id,'No sales on record: team '+id)}
+  if(t)did('sales/type/'+t,'Sales filter: '+TY[t]);if(o!=='new')did('sales/order/'+o,'Sales order: '+(o==='hi'?'highest first':'lowest first'))});
+$('sf').addEventListener('input',()=>{noteSales();did('sales-filtered','Searched or filtered sales');sN=36;tN=24;drawSales()});$('sf').onsubmit=e=>e.preventDefault();
+$('s-more').onclick=()=>{did('more/sales','Showed more sales');sN+=72;drawSales()};$('t-more').onclick=()=>{did('more/trades','Showed more trades');tN+=48;drawSales()};
+$('want-more').onclick=()=>{did('more/wanted','Showed more wanted teams');wantN+=30;drawWant()};
 
 /* ---------- NAM ---------- */
 let namN=12;
@@ -337,8 +369,8 @@ function nam(){
   $('nam-p').textContent=Math.round(100*(Math.exp(M.perNam[1])-1));
   drawNam();score()
 }
-$('nq').addEventListener('input',()=>{did('nam-scored','Scored an item with NAM');if(M)score()});$('nq').onsubmit=e=>e.preventDefault();
-$('nam-more').onclick=()=>{namN+=30;drawNam()};
+$('nq').addEventListener('input',()=>{settle('nam',()=>{const a=['nq-t','nq-i','nq-r','nq-c'].map(i=>$(i).value);did('nam/'+a.join('/'),`NAM: team ${a[0]}, item ${a[1]}, rarity ${a[2]}, condition ${a[3]}`)});did('nam-scored','Scored an item with NAM');if(M)score()});$('nq').onsubmit=e=>e.preventDefault();
+$('nam-more').onclick=()=>{did('more/nam','Showed more NAM teams');namN+=30;drawNam()};
 $('nq').addEventListener('click',e=>{const b=e.target.closest('[data-nput]');if(!b||!M)return;put(b.dataset.nput,item('',['shirt','polo','hoodie'][+$('nq-i').value],{nam:String(score())}));toast(`Added to “You ${b.dataset.nput}”. Open Check a trade to see it.`)});
 
 /* ---------- when to trade ---------- */
@@ -403,7 +435,10 @@ function whenText(){
   const[n,l,u]=S.newRange;$('w-3').textContent=`Strong teams sell for more, and that is already in the price. But for the same team, a clearly better season only moved prices by about ${n}% afterwards, somewhere between ${l<0?'−'+-l:'+'+l}% and +${u}%. That is too close to nothing to call. It comes from ${S.sales} sales across ${S.teams} teams.`;
   $('w-4').textContent='What shows more is two good seasons in a row: reputation builds slowly. The forecast shifts a team a little after champs for that, and uses half of the measured effect to be careful.'
 }
-$('wf').addEventListener('input',()=>{did('timing-used','Changed the timing forecast');if(D)drawWhen()});$('wf').onsubmit=e=>e.preventDefault();
+// 118 is only filled in as an example, so the team counts once someone picks one
+let picked=false;const noteWhen=()=>settle('when',()=>{const id=picked&&known($('w-q').value)||'any',t=$('w-t').value,g=$('w-g').value,s=+$('w-s').value;
+  did(`when/${id}/${t}/${g}`,`Timing: ${g} ${id==='any'?'':id+' '}${TY[t]}`);if($('w-c').checked)did('when/cad','Timing: robot drawing');if(s)did('when/next/'+(s>0?'better':'worse'),'Timing: next season '+(s>0?'better':'worse'))});
+$('wf').addEventListener('input',e=>{if(e.target.id==='w-q')picked=true;noteWhen();did('timing-used','Changed the timing forecast');if(D)drawWhen()});$('wf').onsubmit=e=>e.preventDefault();
 
 /* ---------- how it works ---------- */
 function about(){
@@ -428,7 +463,7 @@ function route(){
   if(D&&v==='photos'&&!$('gal').innerHTML)drawPhotos();
   if(D&&v==='sales')drawSales();
   if(D&&v==='when')drawWhen();
-  if(h!==lastSeen){lastSeen=h;seen('/'+(m?'team/'+m[1]:I?'item/'+I[1]:v==='home'?'':v),I?I[1]+' item, FRC merch guide':document.title)}
+  if(h!==lastSeen){lastSeen=h;seen('/'+(m?'team/'+m[1]:I?'item/'+(known(I[1])||'other'):v==='home'?'':v),I?(known(I[1])||'Other')+' item, FRC merch guide':document.title)}
   scrollTo(0,0)
 }
 let lastSeen=null;
@@ -439,13 +474,13 @@ function find(v){
   const hit=D.teams.filter(t=>norm(t[1]).includes(q)).map(t=>[t[0],(norm(t[1])===q?1e6:0)+(D.wanted.find(w=>w[0]===t[0])?.[1]||0)*50+(M.team[t[0]]?.[1]||0)+(M.team[t[0]]?.[2]||0)]).sort((a,b)=>b[1]-a[1])[0];
   return hit?hit[0]:''
 }
-document.addEventListener('submit',e=>{const f=e.target.closest('[data-find]');if(!f)return;e.preventDefault();if(!D)return;const i=f.querySelector('input'),to=lookUp(i.value);if(to){$('q-no').hidden=true;i.value='';location.hash=to}else if(did('team-not-found','Looked up a team that is not here'),i.id==='q'){$('q-no').hidden=false;$('q-no').textContent=i.value.trim()?`Nothing here for “${i.value.trim()}”. Try the team number first, like 2910 2023 CAD.`:'Type a team number or name first.'}else toast('Nothing here for that. Try the team number first, like 2910 2023 CAD.')});
+document.addEventListener('submit',e=>{const f=e.target.closest('[data-find]');if(!f)return;e.preventDefault();if(!D)return;const i=f.querySelector('input'),to=lookUp(i.value);if(to){did('found/search','Found a team by searching');$('q-no').hidden=true;i.value='';location.hash=to}else if(did('team-not-found','Looked up a team that is not here'),i.id==='q'){$('q-no').hidden=false;$('q-no').textContent=i.value.trim()?`Nothing here for “${i.value.trim()}”. Try the team number first, like 2910 2023 CAD.`:'Type a team number or name first.'}else toast('Nothing here for that. Try the team number first, like 2910 2023 CAD.')});
 document.addEventListener('click',e=>{
   if(!D)return;const t=e.target;let b;
   if(b=t.closest('[data-p]'))openPhoto(D.photos[+b.dataset.p]);
   else if(b=t.closest('[data-put]')){const p=D.photos[+b.dataset.from],f=p.cad?['cad']:[];if(/pride/i.test(p.words+p.label))f.push('pride');put(b.dataset.put,item(p.team,COUNTS_AS[p.type]||p.type,{flags:f}));$('dlg').close();toast(`Added to “You ${b.dataset.put}”. Open Check a trade to see it.`)}
   else if(b=t.closest('[data-use]')){put('get',item(b.dataset.use,b.dataset.t||'shirt',{flags:(b.dataset.f||'').split(',').filter(Boolean),size:b.dataset.z||''}));location.hash='trade'}
-  else if(b=t.closest('[data-when]')){$('w-q').value=b.dataset.when;if(b.dataset.t){if(b.dataset.t!=='small')$('w-t').value=b.dataset.t;$('w-c').checked=b.dataset.f.split(',').includes('cad')}}
+  else if(b=t.closest('[data-when]')){$('w-q').value=b.dataset.when;if(b.dataset.t){if(b.dataset.t!=='small')$('w-t').value=b.dataset.t;$('w-c').checked=b.dataset.f.split(',').includes('cad')}picked=true;noteWhen()}
   else if(b=t.closest('[data-sales]')){$('s-q').value=b.dataset.sales;sN=36;tN=24}
   else if(t.closest('[data-close]')||t===$('dlg'))$('dlg').close()
 });
@@ -454,7 +489,7 @@ addEventListener('hashchange',route);
 /* ---------- start ---------- */
 const rec=(cols,rows)=>rows.map(r=>Object.fromEntries(cols.map((c,i)=>[c,r[i]])));
 async function load(){
-  const f=['photos','sheets','sales','trades','wanted','teams','credits','model','wall','history'],g=await Promise.all(f.map(n=>fetch(`data/${n}.json`).then(r=>{if(!r.ok)throw Error(n);return r.json()}).catch(e=>{if(n==='history')return{teams:{}};throw e})));
+  const f=['photos','sheets','sales','trades','wanted','teams','credits','model','wall','history'],g=await Promise.all(f.map(n=>fetch(`data/${n}.json`).then(r=>{if(!r.ok)throw Error(n);return r.json()}).catch(e=>{did('load-failed/'+n,'A data file did not load: '+n);if(n==='history')return{teams:{}};throw e})));
   const d=Object.fromEntries(f.map((n,i)=>[n,g[i]]));
   M=d.model;M.season=d.history.season;d.history=d.history.teams;d.teams.forEach(t=>NAME[t[0]]=t[1]);
   d.photos=rec(['code','team','type','cad','colour','words','year','src','s','x','y','w','h','label'],d.photos);d.photos.forEach((p,i)=>{p.i=i;p.find=words(p);p.text=plain(`${p.colour} ${p.words} ${p.label}`)});
@@ -470,7 +505,7 @@ async function load(){
   $('s-t').innerHTML='<option value="">Any type</option>'+opts(TY,'');
   $('s-p').textContent=`${plural(d.n.sales,'sale')} and ${plural(d.n.trades,'trade')} from 2025 on. No traders are named.`;
   $('w-t').innerHTML=opts(Object.fromEntries(Object.entries(TY).filter(x=>x[0]!=='small')),'shirt');whenText();
-  home();wall();nam();about();drawTrade();route();
+  home();wall();nam();about();skipKeys();drawTrade();route();
   if(counts.me)toast(location.hash==='#notme'?'Your visits from this browser are not counted.':'Your visits from this browser are counted again.')
 }
 route();
