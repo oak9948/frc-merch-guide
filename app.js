@@ -26,7 +26,7 @@ let D=null,M=null;const NAME={};
 /* ---------- visitor counts ---------- */
 // Put the GoatCounter site code here to turn counting on: https://CODE.goatcounter.com. Empty means nothing is counted.
 // No cookies. Skipped for browsers that ask not to be tracked, for localhost, and for anyone who opened the page once with #notme.
-const COUNTER='';
+const COUNTER='frcmerchguide';
 const counts=(()=>{
   let me=false;try{if(location.hash==='#notme'||location.hash==='#countme'){localStorage.setItem('frcguide-notme',location.hash==='#notme'?'1':'');me=true}if(localStorage.getItem('frcguide-notme'))return{on:false,me}}catch{}
   if(!/^[a-z0-9-]+$/.test(COUNTER)||navigator.doNotTrack==='1'||navigator.globalPrivacyControl)return{on:false,me};
