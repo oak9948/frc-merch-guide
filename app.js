@@ -328,10 +328,10 @@ function drawPhotos(){
   $('gal').innerHTML=found.slice(0,shown).map(ph).join('');$('p-more').hidden=found.length<=shown;lazy($('gal'))
 }
 // words are counted only if the photo index itself uses them
-let vocab;const notePhotos=()=>settle('photos',()=>{if(!D)return;const q=$('p-q').value.toLowerCase(),t=$('p-t').value,c=$('p-c').value,id=known(q.replace(/\b(19|20)\d\d\b/g,' '));
-  vocab??=new Set(D.photos.flatMap(p=>p.find.split(/[^a-z0-9-]+/)));
+let vocab;const indexWords=()=>vocab??=new Set(D.photos.flatMap(p=>[...p.find.split(/[^a-z0-9-]+/),...plain(p.find).split(/[^a-z0-9]+/)]));
+const notePhotos=()=>settle('photos',()=>{if(!D)return;const q=$('p-q').value.toLowerCase(),t=$('p-t').value,c=$('p-c').value,id=known(q.replace(/\b(19|20)\d\d\b/g,' '));
   if(id)did('photos/team/'+id,'Photo search: team '+id);
-  q.split(/[^a-z0-9-]+/).filter(w=>(/^[a-z-]{3,}$/.test(w)||/^(19|20)\d\d$/.test(w))&&vocab.has(w)).forEach(w=>did('photos/word/'+w,'Photo search: '+w));
+  q.split(/[^a-z0-9-]+/).filter(w=>(/^[a-z-]{3,}$/.test(w)||/^(19|20)\d\d$/.test(w))&&indexWords().has(w)).forEach(w=>did('photos/word/'+w,'Photo search: '+w));
   if(t)did('photos/type/'+t,'Photo filter: '+PT[t]);if(c)did('photos/colour/'+c.replace(/\W+/g,'-'),'Photo filter: '+c);if($('p-cad').checked)did('photos/cad','Photo filter: robot drawings');
   if(!found.length)did('photos/none'+(id?'/'+id:''),'Photo search found nothing'+(id?': team '+id:''))});
 $('pf').addEventListener('input',()=>{notePhotos();did('photos-filtered','Searched or filtered photos');shown=48;drawPhotos()});$('pf').onsubmit=e=>e.preventDefault();
@@ -463,10 +463,16 @@ function route(){
   if(D&&v==='photos'&&!$('gal').innerHTML)drawPhotos();
   if(D&&v==='sales')drawSales();
   if(D&&v==='when')drawWhen();
-  if(h!==lastSeen){lastSeen=h;seen('/'+(m?'team/'+m[1]:I?'item/'+(known(I[1])||'other'):v==='home'?'':v),I?(known(I[1])||'Other')+' item, FRC merch guide':document.title)}
+  if(h!==lastSeen&&(D||!I)){lastSeen=h;if(I)seenItem(readItem(I[1],I[2].slice(1).split('-')));else seen('/'+(m?'team/'+m[1]:v==='home'?'':v),document.title)}
   scrollTo(0,0)
 }
 let lastSeen=null;
+// An item page counts as team, year, kind and size. Other words come from what someone typed, so they count only if the photo index uses them.
+function seenItem(it){
+  const id=known(it.team)||'other',kind=[it.type||'any',...it.flags.slice().sort()].join('+');
+  seen(['/item',id,it.year||'any',kind,it.size].filter(Boolean).join('/'),`Item: ${id} ${itemName({...it,words:[]})}`);
+  it.words.filter(w=>/^[a-z]{3,}$/.test(w)&&indexWords().has(w)).forEach(w=>did('item/word/'+w,'Item search: '+w))
+}
 const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
 function find(v){
   const m=v.trim().match(/^#?(\d{1,5}(?:\s*[x&+/]\s*\d{1,5})*)/i);if(m)return m[1].replace(/\s*[x&+/]\s*/gi,'x');
