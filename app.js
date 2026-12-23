@@ -104,6 +104,8 @@ function openPhoto(p){
 }
 let hush;const toast=t=>{$('say').textContent=t;$('say').hidden=false;clearTimeout(hush);hush=setTimeout(()=>$('say').hidden=true,3500)};
 
+const copyText=async(t,ok,then)=>{try{await navigator.clipboard.writeText(t)}catch{return toast('Copying was blocked by the browser.')}then?.();toast(ok)};
+
 /* ---------- lists used on several pages ---------- */
 const saleRow=s=>`<li>${bp(s.team)}<div>${s.photo!=null?`<button type="button" class="lk" data-p="${s.photo}">${esc(s.item)}</button>`:`<b>${esc(s.item)}</b>`}<small>${esc([s.size?'Size '+s.size:'',when(s.month)].filter(Boolean).join(', '))}</small></div><strong>${usd(s.price)}</strong></li>`;
 const thing=(x,c)=>{const[t,ty,size,year,tags,q]=x;return`<p>${bp(t==='none'||t==='?'?'':t,c)} ${esc([year,TY[ty]?TY[ty].replace('Jacket or zip-up','Jacket').replace('Pins and small things','Small thing'):'Item'].filter(Boolean).join(' '))}${esc([size&&size!=='?'?' '+size:'',...(tags||[]).map(g=>', '+(TAG[g]||g))].join(''))}${q>1?` ×${+q}`:''}</p>`};
@@ -135,6 +137,11 @@ function wall(){
   $('wall').onclick=e=>{const a=at(e);if(a.t){did('found/wall','Opened a team from the photo wall');location.hash='team-'+a.t}}
 }
 
+// a few lines to paste in a chat, set by the team or item page on screen
+let sum='';
+const summary=(name,rows,sales,hash,each)=>[name,...rows.map(r=>`${rows.length>1?r.name+': p':'P'}robably worth ${range(r)}`),sales.length?'Sold for '+sales.slice(0,3).map(s=>`${usd(s.price)} (${[each&&(teams(s.team).length>1?s.team+' ':'')+s.item,s.size,when(s.month)].filter(Boolean).join(', ')})`).join(', '):'No sales on record',PAGE()+'#'+hash].join('\n');
+const copySum='<button class="btn alt" type="button" data-sum>Copy as text</button>';
+
 /* ---------- one team ---------- */
 function team(id){
   const mine=has(id),ts=teams(id),photos=D.photos.filter(p=>mine(p.team)),sales=D.sales.filter(s=>mine(s.team)),trades=D.trades.filter(t=>[...t.a,...t.b].some(x=>mine(x[0])));
@@ -149,11 +156,11 @@ function team(id){
   <form class="find" data-find><label for="q2">Look up something else<input id="q2" list="names" autocomplete="off" placeholder="2910 2023 CAD" enterkeyhint="search"></label><button class="btn">Look up</button></form></div>
   ${face?`<button type="button" data-p="${face.i}">${pic(face)}</button>`:''}</div></div>
   ${chips?`<div class="band mat"><h2>Pick one item</h2>${chips}</div>`:''}
-  <div class="band two"><div><h2>What it is probably worth</h2><p>Size M or L, in good shape, at prices from late 2026. The bar is the likely range and the mark is the best guess.</p><div>${bars(rows.map(r=>({...r,text:range(r),note:r.say})))}</div><div class="acts"><button class="btn" type="button" data-use="${esc(id)}">Check a trade with ${esc(id)}</button><a class="btn alt" href="#when" data-when="${esc(id)}">When to trade it</a></div></div>
+  <div class="band two"><div><h2>What it is probably worth</h2><p>Size M or L, in good shape, at prices from late 2026. The bar is the likely range and the mark is the best guess.</p><div>${bars(rows.map(r=>({...r,text:range(r),note:r.say})))}</div><div class="acts"><button class="btn" type="button" data-use="${esc(id)}">Check a trade with ${esc(id)}</button><a class="btn alt" href="#when" data-when="${esc(id)}">When to trade it</a>${copySum}</div></div>
   <div><h2>What it sold for</h2>${sales.length?`<ul class="sl" style="grid-template-columns:minmax(0,1fr)">${sales.slice().sort((a,b)=>b.month.localeCompare(a.month)||b.price-a.price).slice(0,14).map(saleRow).join('')}</ul>${sales.length>14?`<div class="acts"><a class="btn alt" href="#sales" data-sales="${esc(id)}">See all ${sales.length} sales</a></div>`:''}`:'<p>No sales of this team on record yet.</p>'}${older?'<p><small>Sales from before 2025 count towards the price but are not listed.</small></p>':''}</div></div>
   ${photos.length?`<div class="band mat"><h2>${plural(photos.length,'photo')}</h2><div class="gal">${photos.map(ph).join('')}</div></div>`:''}
   ${trades.length?`<div class="band"><h2>What it was traded for</h2><p>Red is one side, blue is the other. Newest first.</p><ul class="tl">${trades.slice(0,40).map(tradeRow).join('')}</ul>${trades.length>40?`<div class="acts"><a class="btn alt" href="#sales" data-sales="${esc(id)}">See all ${trades.length} trades</a></div>`:''}</div>`:''}`;
-  lazy($('v-team'));document.title=`${id} ${name} merch, FRC merch guide`
+  sum=summary(`${id} ${name}`.trim(),rows,sales.slice().sort((a,b)=>b.month.localeCompare(a.month)||b.price-a.price),'team-'+id,1);lazy($('v-team'));document.title=`${id} ${name} merch, FRC merch guide`
 }
 
 /* ---------- one item, such as 2910 2023 CAD ---------- */
@@ -247,17 +254,43 @@ function drawItem(it){
   ${face?`<button type="button" data-p="${face.i}">${pic(face)}</button>`:''}</div></div>
   <div class="band two"><div><h2>What it sold for</h2>${sales.length?list(sales,14):'<p>No sale on record that is surely this item.</p>'}${sales2.length?`<h3 style="margin-top:28px">Could be the same item</h3><p>${could}</p>${list(sales2,10)}`:''}</div>
   <div><h2>What it is probably worth</h2><p>Size ${SZ[size]}, in good shape, at prices from late 2026.${loose.length?` This goes by the team and the kind of item. The ${loose.join(' and ')} ${loose.length>1?'are':'is'} not part of it, so trust a real sale of the same item more.`:''}</p>${rows.length?`<div>${bars(rows)}</div>`:'<p>There is no estimate for this kind of item.</p>'}
-  <div class="acts"><button class="btn" type="button" data-use="${esc(id)}" ${as}>Check a trade with this</button><a class="btn alt" href="#when" data-when="${esc(id)}" ${as}>When to trade it</a></div></div></div>
+  <div class="acts"><button class="btn" type="button" data-use="${esc(id)}" ${as}>Check a trade with this</button><a class="btn alt" href="#when" data-when="${esc(id)}" ${as}>When to trade it</a>${copySum}</div></div></div>
   ${photos.length||photos2.length?`<div class="band mat">${photos.length?`<h2>${plural(photos.length,'photo')}</h2><div class="gal">${photos.map(ph).join('')}</div>`:''}${photos2.length?`<h2${photos.length?' style="margin-top:36px"':''}>Photos that could be it</h2><p>${could}</p><div class="gal">${photos2.map(ph).join('')}</div>`:''}</div>`:''}
   ${trades.length||trades2.length?`<div class="band">${trades.length?`<h2>What it was traded for</h2><p>Red is one side, blue is the other. Newest first.</p>${tlist(trades)}`:''}${trades2.length?`<h2${trades.length?' style="margin-top:36px"':''}>Trades that could be it</h2><p>Traders often leave out the year or the design. Red is one side, blue is the other.</p>${tlist(trades2)}`:''}</div>`:''}
   <div class="band mat"><h2>More from ${esc(id)}</h2>${chips}<div class="acts"><a class="btn" href="#team-${esc(id)}">Everything from ${esc(id)}</a></div></div>`;
-  lazy($('v-item'));document.title=`${id} ${label}, FRC merch guide`
+  sum=summary(`${id} ${label}`,rows,sales,itemLink(it));lazy($('v-item'));document.title=`${id} ${label}, FRC merch guide`
 }
 
 /* ---------- trade checker ---------- */
 const copyOf=x=>JSON.parse(JSON.stringify(x));
 const EXAMPLE={give:[item('118'),item('4414')],get:[item('1678','hoodie')]};
 let S=copyOf(EXAMPLE),old=null;const KEY='frcguide-trade';
+// A trade as a link: #trade?give=118-shirt-cad_cash-20&get=1678-hoodie-xl. Reading one keeps only what the checker knows.
+const PAGE=()=>location.origin+location.pathname,AMOUNT={own:/^own(\d{1,5}(?:\.\d{1,2})?)$/,nam:/^nam(\d{1,2}(?:\.\d)?)$/,buy:/^buy(\d{1,5}(?:\.\d{1,2})?)$/};
+const packItem=it=>it.type==='cash'?'cash-'+(+it.own||0):[teams(it.team).join('x')||'any',it.type,...it.flags,it.size,it.qty>1?'x'+it.qty:'',...['own','nam','buy'].map(k=>it[k]!==''&&it[k]!=null&&+it[k]>=0?k+ +it[k]:'')].filter(Boolean).join('-');
+const tradeLink=()=>`${PAGE()}#trade?give=${S.give.map(packItem).join('_')}&get=${S.get.map(packItem).join('_')}`;
+function readTrade(q){
+  const side=n=>{const l=(q.match(new RegExp('(?:^|&)'+n+'=([^&]*)'))||[])[1];if(!l)return[];return l.split('_').slice(0,20).map(t=>{
+    const[id,type,...rest]=t.split('-');
+    if(id==='cash')return/^\d{1,5}(\.\d{1,2})?$/.test(type)?item('','cash',{own:type}):null;
+    if(id!=='any'&&!/^\d{1,5}(x\d{1,5}){0,3}$/.test(id)||!Object.hasOwn(TY,type))return null;
+    const it=item(id==='any'?'':id,type);
+    for(const r of rest){
+      if(Object.hasOwn(FL,r)){if(!it.flags.includes(r))it.flags.push(r)}
+      else if(Object.hasOwn(SZ,r))it.size=r;
+      else if(/^x\d{1,2}$/.test(r))it.qty=Math.max(1,Math.min(20,+r.slice(1)));
+      else for(const k in AMOUNT){const m=r.match(AMOUNT[k]);if(m)it[k]=m[1]}
+    }
+    return it})};
+  const give=side('give'),get=side('get');return give.length+get.length&&![...give,...get].includes(null)?{give,get}:null
+}
+function openTrade(q){
+  try{q=decodeURIComponent(q)}catch{}
+  const t=readTrade(q);if(!t)return toast('That trade link is cut off or broken.');
+  did('trade-link-opened','Opened a shared trade');
+  if(JSON.stringify(t)!==JSON.stringify(S)){old=copyOf(S);$('undo').disabled=false;S=t;toast('Opened a shared trade. Undo brings yours back.')}
+  skipKeys();drawTrade()
+}
 const okState=s=>s&&Array.isArray(s.give)&&Array.isArray(s.get);
 try{const s=JSON.parse(localStorage.getItem(KEY));if(okState(s))S=s}catch{}
 const opts=(o,v)=>Object.entries(o).map(([k,n])=>`<option value="${k}"${k===v?' selected':''}>${n}</option>`).join('');
@@ -277,6 +310,17 @@ function judge(){
   return[r>1.6?'Great for you':r>1.25?'Good for you':r>=.8?'Looks fair':r>=.62?'You give a bit more':'You give a lot more',
     r>=.8&&r<=1.25?`${Math.round(Math.abs(b-a))?`About ${d} apart, which`:'Even, and any gap'} is well inside the usual error.`:`About ${d} in ${b>a?'your':'their'} favour. ${r>1.6||r<.62?'That is a big gap, but look at the real sales below before you decide.':'That could still be the usual error.'}`]
 }
+// what would close the gap: cash, or plain shirts from wanted teams that are worth about as much
+function evenOut(){
+  const a=total(S.give),b=total(S.get),r=b/a;if(!a||!b||[...S.give,...S.get].some(i=>price(i).none)||r>=.8&&r<=1.25)return null;
+  const gap=Math.abs(b-a),have=new Set([...S.give,...S.get].flatMap(i=>teams(i.team)));
+  return{n:b>a?'give':'get',cash:nice(gap),like:D.wanted.map(w=>w[0]).filter(t=>/^\d+$/.test(t)&&!have.has(t)&&Math.abs(price(item(t)).v/gap-1)<.12).slice(0,3)}
+}
+function drawEven(){
+  const e=evenOut();$('even').hidden=!e;if(!e)return;const l=e.like.map(t=>bp(t));
+  $('even-p').innerHTML=`About ${usd(e.cash)} more on ${e.n==='give'?'your':'their'} side would even it out.${l.length?` A plain T-shirt from ${l.length>1?l.slice(0,-1).join(', ')+' or '+l[l.length-1]:l[0]} is worth about that much.`:''}`;
+  $('even-b').textContent=`Add ${usd(e.cash)} cash to ${e.n==='give'?'your':'their'} side`
+}
 function nums(){
   for(const n of['give','get']){
     all('.it',$(n)).forEach((el,i)=>{const it=S[n][i],p=price(it),c=el.querySelector('[data-c]'),m=el.querySelector('[data-n]');el.querySelector('[data-v]').textContent=p.none?'?':usd(p.v);const nn=namOf(it);if(c)c.textContent=(p.lo?range(p)+'. ':'')+(nn?`NAM ${+it.nam>0?'':'about '}${one(nn)}. `:'')+p.say;if(m)m.textContent=tname(it.team)||(teams(it.team).length?'No name on file for this number':'Use 1678x2910 for a collab')});
@@ -284,6 +328,7 @@ function nums(){
   }
   const[v,w]=judge();$('verdict').textContent=v;$('why').textContent=w;
   $('bal-a').style.flexGrow=total(S.give)||.001;$('bal-b').style.flexGrow=total(S.get)||.001;
+  drawEven();
   const ts=new Set([...S.give,...S.get].flatMap(i=>teams(i.team))),c=D.sales.filter(s=>teams(s.team).some(t=>ts.has(t))).sort((x,y)=>y.month.localeCompare(x.month)||y.price-x.price);
   $('comp-p').textContent=c.length?`${plural(c.length,'sale')}${c.length>30?', newest 30 shown':', newest first'}.`:'No sales for these teams on record yet, so the estimate leans on trades and NAM.';
   $('comp').innerHTML=c.slice(0,30).map(saleRow).join('');
@@ -309,21 +354,26 @@ for(const n of['give','get']){
     if('x'in b.dataset){keep();S[n].splice(i,1);drawTrade()}})
 }
 document.querySelector('.sides').addEventListener('click',e=>{const b=e.target.closest('[data-add],[data-cash]');if(!b)return;const n=b.dataset.add||b.dataset.cash;keep();S[n].push(b.dataset.cash?item('','cash',{own:'20'}):item());drawTrade();$(`${n}-${S[n].length-1}-${b.dataset.cash?'own':'team'}`)?.focus()});
+$('even-b').onclick=()=>{const e=evenOut();if(!e)return;keep();did('trade-evened','Added cash to even out a trade');const c=S[e.n].find(i=>i.type==='cash');if(c)c.own=String((+c.own||0)+e.cash);else S[e.n].push(item('','cash',{own:String(e.cash)}));drawTrade();$('copy').focus({preventScroll:true})};
 $('swap').onclick=()=>{waiting.get('trade')?.f();waiting.get('whole')?.f();keep();S={give:S.get,get:S.give};skipKeys();did('trade-swapped','Swapped the sides of a trade');drawTrade()};
 $('clear').onclick=()=>{keep();S={give:[item()],get:[item()]};drawTrade();$('give-0-team').focus()};
 $('undo').onclick=()=>{if(old){S=old;old=null;$('undo').disabled=true;drawTrade()}};
-$('copy').onclick=async()=>{
+$('copy').onclick=()=>{
   const line=it=>it.type==='cash'?usd(+it.own||0)+' cash':`${it.qty>1?it.qty+' ':''}${it.team||'?'} ${TY[it.type]}${it.flags.length?' ('+it.flags.map(f=>TAG[f]||f).join(', ')+')':''}${it.size?', '+SZ[it.size]:''}, about ${usd(price(it).v)}${namOf(it)?', NAM '+one(namOf(it)):''}`;
   const t=`Give (about ${usd(total(S.give))}):\n${S.give.map(i=>'- '+line(i)).join('\n')}\nGet (about ${usd(total(S.get))}):\n${S.get.map(i=>'- '+line(i)).join('\n')}\n${judge().join('. ')}`;
-  try{await navigator.clipboard.writeText(t);did('trade-copied','Copied a trade as text');wholeTrade();toast('Copied. Paste it anywhere.')}catch{toast('Copying was blocked by the browser.')}
+  copyText(t,'Copied. Paste it anywhere.',()=>{did('trade-copied','Copied a trade as text');wholeTrade()})
 };
+
+$('link').onclick=()=>copyText(tradeLink(),'Link copied. It includes any cash and own prices you put in.',()=>{did('trade-link-copied','Copied a link to a trade');wholeTrade()});
 
 /* ---------- photo index ---------- */
 let shown=48,found=[];
 const words=p=>`${p.team} ${tname(p.team)} ${PT[p.type]} ${p.colour} ${p.words} ${p.year} ${p.label} ${p.cad?'cad robot drawing':''}`.toLowerCase();
+// spelled as typed, or the way plain() writes it (gray and grey, tie dye, 30th and 30 years)
+const hits=(q,p,text)=>q.every(w=>/^\d+$/.test(w)&&!/^(19|20)\d\d$/.test(w)?teams(p.team).includes(w):text.includes(w));
 function drawPhotos(){
-  const q=$('p-q').value.trim().toLowerCase().split(/[\s,]+/).filter(Boolean),t=$('p-t').value,c=$('p-c').value,cad=$('p-cad').checked;
-  found=D.photos.filter(p=>(!t||p.type===t)&&(!c||p.colour===c)&&(!cad||p.cad)&&q.every(w=>/^\d+$/.test(w)&&w.length!==4||/^\d+$/.test(w)&&!/^(19|20)\d\d$/.test(w)?teams(p.team).includes(w):p.find.includes(w)));
+  const cut=v=>v.split(/[\s,]+/).filter(Boolean),raw=$('p-q').value.trim().toLowerCase(),q=cut(raw),q2=cut(plain(raw)).map(w=>/^[a-z]{4,}s$/.test(w)?w.slice(0,-1):w),t=$('p-t').value,c=$('p-c').value,cad=$('p-cad').checked;
+  found=D.photos.filter(p=>(!t||p.type===t)&&(!c||p.colour===c)&&(!cad||p.cad)&&(hits(q,p,p.find)||hits(q2,p,p.alt)));
   $('p-n').textContent=found.length?`${plural(found.length,'photo')}${found.length>shown?`, first ${shown} shown`:''}.`:'No photos match. Try fewer filters.';
   $('gal').innerHTML=found.slice(0,shown).map(ph).join('');$('p-more').hidden=found.length<=shown;lazy($('gal'))
 }
@@ -339,16 +389,18 @@ $('p-more').onclick=()=>{did('more/photos','Showed more photos');const n=shown;s
 
 /* ---------- sales and trades ---------- */
 let sN=36,tN=24;
+const thingText=x=>plain(`${tname(x[0])} ${TY[x[1]]||''} ${x[3]||''} ${(x[4]||[]).map(g=>g+' '+(TAG[g]||'')).join(' ')}`);
 function drawSales(){
-  const q=teams($('s-q').value),t=$('s-t').value,o=$('s-o').value,mine=x=>!q.length||q.every(k=>teams(x).includes(k));
-  const s=D.sales.filter(x=>mine(x.team)&&(!t||x.type===t)).sort((a,b)=>o==='hi'?b.price-a.price:o==='lo'?a.price-b.price:b.month.localeCompare(a.month)||b.price-a.price);
-  const tr=D.trades.filter(x=>[...x.a,...x.b].some(i=>mine(i[0])&&(!t||i[1]===t)));
+  const q=(plain($('s-q').value).match(/\d+(?:x\d+)+|[a-z0-9]+/g)||[]).flatMap(w=>/^\d+x/.test(w)?teams(w):[/^[a-z]{4,}s$/.test(w)?w.slice(0,-1):w]),t=$('s-t').value,o=$('s-o').value;
+  const mine=(id,text)=>q.every(w=>/^\d+$/.test(w)?teams(id).includes(w)||isYear(w)&&text.includes(w):text.includes(w));
+  const s=D.sales.filter(x=>mine(x.team,x.text)&&(!t||x.type===t)).sort((a,b)=>o==='hi'?b.price-a.price:o==='lo'?a.price-b.price:b.month.localeCompare(a.month)||b.price-a.price);
+  const tr=D.trades.filter(x=>[...x.a,...x.b].some(i=>mine(i[0],thingText(i))&&(!t||i[1]===t)));
   $('s-n').textContent=s.length?plural(s.length,'sale')+'. Underlined ones have a photo.':'No sales match.';
   $('sales').innerHTML=s.slice(0,sN).map(saleRow).join('');$('s-more').hidden=s.length<=sN;
   $('t-n').textContent=tr.length?plural(tr.length,'trade')+'. Red is one side, blue is the other.':'No trades match.';
   $('trades').innerHTML=tr.slice(0,tN).map(tradeRow).join('');$('t-more').hidden=tr.length<=tN
 }
-const noteSales=()=>settle('sales',()=>{if(!D)return;const id=known($('s-q').value),t=$('s-t').value,o=$('s-o').value;
+const noteSales=()=>settle('sales',()=>{if(!D)return;const id=known($('s-q').value.replace(/\b(19|20)\d\d\b/g,' ')),t=$('s-t').value,o=$('s-o').value;
   if(id){did('sales/team/'+id,'Sales search: team '+id);if($('s-more').hidden&&!$('sales').children.length)did('sales/none/'+id,'No sales on record: team '+id)}
   if(t)did('sales/type/'+t,'Sales filter: '+TY[t]);if(o!=='new')did('sales/order/'+o,'Sales order: '+(o==='hi'?'highest first':'lowest first'))});
 $('sf').addEventListener('input',()=>{noteSales();did('sales-filtered','Searched or filtered sales');sN=36;tN=24;drawSales()});$('sf').onsubmit=e=>e.preventDefault();
@@ -453,7 +505,8 @@ function about(){
 /* ---------- moving around ---------- */
 const VIEWS=['home','team','item','trade','when','photos','sales','nam','about'];
 function route(){
-  const h=location.hash.slice(1),m=h.match(/^team-(\d+(?:x\d+)*)$/),I=h.match(/^item-(\d+(?:x\d+)*)((?:-[a-z0-9]+)+)$/),v=m?'team':I?'item':VIEWS.includes(h)&&h!=='team'&&h!=='item'?h:'home';
+  let h=location.hash.slice(1);const sent=h.startsWith('trade?')&&h.slice(6);if(sent!==false){h='trade';if(D){history.replaceState(null,'','#trade');openTrade(sent)}}
+  const m=h.match(/^team-(\d+(?:x\d+)*)$/),I=h.match(/^item-(\d+(?:x\d+)*)((?:-[a-z0-9]+)+)$/),v=m?'team':I?'item':VIEWS.includes(h)&&h!=='team'&&h!=='item'?h:'home';
   if($('dlg').open)$('dlg').close();
   all('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
   all('#nav a').forEach(a=>{const on=a.getAttribute('href')===(v==='team'||v==='item'?'#home':'#'+v);if(on){a.setAttribute('aria-current','page');$('nav').scrollLeft=a.offsetLeft-$('nav').offsetLeft-70}else a.removeAttribute('aria-current')});
@@ -463,7 +516,7 @@ function route(){
   if(D&&v==='photos'&&!$('gal').innerHTML)drawPhotos();
   if(D&&v==='sales')drawSales();
   if(D&&v==='when')drawWhen();
-  if(h!==lastSeen&&(D||!I)){lastSeen=h;if(I)seenItem(readItem(I[1],I[2].slice(1).split('-')));else seen('/'+(m?'team/'+m[1]:v==='home'?'':v),document.title)}
+  if(h!==lastSeen&&(D||!I&&!m)){lastSeen=h;if(I)seenItem(readItem(I[1],I[2].slice(1).split('-')));else if(m){const id=known(m[1]);seen('/team/'+(id||'other'),id?`${id} ${tname(id)} merch, FRC merch guide`:'Other team, FRC merch guide')}else seen('/'+(v==='home'?'':v),document.title)}
   scrollTo(0,0)
 }
 let lastSeen=null;
@@ -487,6 +540,7 @@ document.addEventListener('click',e=>{
   else if(b=t.closest('[data-put]')){const p=D.photos[+b.dataset.from],f=p.cad?['cad']:[];if(/pride/i.test(p.words+p.label))f.push('pride');put(b.dataset.put,item(p.team,COUNTS_AS[p.type]||p.type,{flags:f}));$('dlg').close();toast(`Added to “You ${b.dataset.put}”. Open Check a trade to see it.`)}
   else if(b=t.closest('[data-use]')){put('get',item(b.dataset.use,b.dataset.t||'shirt',{flags:(b.dataset.f||'').split(',').filter(Boolean),size:b.dataset.z||''}));location.hash='trade'}
   else if(b=t.closest('[data-when]')){$('w-q').value=b.dataset.when;if(b.dataset.t){if(b.dataset.t!=='small')$('w-t').value=b.dataset.t;$('w-c').checked=b.dataset.f.split(',').includes('cad')}picked=true;noteWhen()}
+  else if(t.closest('[data-sum]'))copyText(sum,'Copied. Paste it anywhere.',()=>did('summary-copied','Copied a price summary'));
   else if(b=t.closest('[data-sales]')){$('s-q').value=b.dataset.sales;sN=36;tN=24}
   else if(t.closest('[data-close]')||t===$('dlg'))$('dlg').close()
 });
@@ -498,9 +552,9 @@ async function load(){
   const f=['photos','sheets','sales','trades','wanted','teams','credits','model','wall','history'],g=await Promise.all(f.map(n=>fetch(`data/${n}.json`).then(r=>{if(!r.ok)throw Error(n);return r.json()}).catch(e=>{did('load-failed/'+n,'A data file did not load: '+n);if(n==='history')return{teams:{}};throw e})));
   const d=Object.fromEntries(f.map((n,i)=>[n,g[i]]));
   M=d.model;M.season=d.history.season;d.history=d.history.teams;d.teams.forEach(t=>NAME[t[0]]=t[1]);
-  d.photos=rec(['code','team','type','cad','colour','words','year','src','s','x','y','w','h','label'],d.photos);d.photos.forEach((p,i)=>{p.i=i;p.find=words(p);p.text=plain(`${p.colour} ${p.words} ${p.label}`)});
+  d.photos=rec(['code','team','type','cad','colour','words','year','src','s','x','y','w','h','label'],d.photos);d.photos.forEach((p,i)=>{p.i=i;p.find=words(p);p.alt=plain(p.find);p.text=plain(`${p.colour} ${p.words} ${p.label}`)});
   const at={};d.photos.forEach(p=>at[p.code]=p.i);
-  d.sales=rec(['month','team','item','type','size','price','code','cad'],d.sales);d.sales.forEach(s=>s.photo=at[s.code]??null);
+  d.sales=rec(['month','team','item','type','size','price','code','cad'],d.sales);d.sales.forEach(s=>{s.photo=at[s.code]??null;s.text=plain(`${tname(s.team)} ${s.item} ${TY[s.type]||''} ${s.cad?'cad robot drawing':''} ${s.photo!=null?d.photos[s.photo].find:''}`)});
   d.trades=rec(['year','a','b','ca','cb'],d.trades);
   d.n={...M.n,photos:d.photos.length,sales:d.sales.length,trades:d.trades.length,teams:new Set([...d.photos.flatMap(p=>teams(p.team)),...d.sales.flatMap(s=>teams(s.team)),...d.trades.flatMap(t=>[...t.a,...t.b].flatMap(x=>teams(x[0])))]).size};
   D=d;
