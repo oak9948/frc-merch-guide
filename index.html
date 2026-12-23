@@ -132,6 +132,11 @@ table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;
 .ab{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 3em;gap:10px 12px;align-items:center;margin-top:18px;align-content:start}.ab span{font-weight:600;line-height:1.2}.ab small{display:block;font-weight:400}.ab div{height:16px}.ab i{display:block;height:100%;background:var(--blue);border-radius:3px}.ab i.dn{background:var(--red)}.ab b{text-align:right;font-stretch:125%;font-weight:800}
 .nq{display:grid;gap:12px;margin-top:18px;max-width:520px}.nres{border-top:1px solid var(--line);padding-top:14px}.nres b{font-size:44px;font-stretch:125%;font-weight:900;line-height:1;display:block}
 .eff i{position:absolute;top:0;bottom:0;background:var(--blue);border-radius:3px}.eff i.dn{background:var(--red)}.eff b{text-align:right}
+.plot svg{display:block;width:100%;height:auto;margin-top:16px;overflow:visible}.plot text{font:600 13px Archivo,Arial,sans-serif;fill:var(--soft)}.plot .k{fill:var(--ink);font-weight:800}
+.plot .g{stroke:var(--line)}.plot .bnd{fill:var(--blue);opacity:.17}.plot .ln{fill:none;stroke:var(--blue);stroke-width:3.5;stroke-linejoin:round}.plot .dash{stroke-dasharray:3 7}.plot .dot{fill:var(--red);stroke:var(--mat);stroke-width:1.5}.plot .ch{stroke:var(--ink);stroke-dasharray:4 4}
+@media(prefers-color-scheme:dark){.plot .ln{stroke:#7fa8ff}.plot .bnd{fill:#7fa8ff}.plot .dot{fill:#ff7084}}
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;color:var(--soft);margin-top:10px}
+.yr{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:10px 12px;align-items:center;margin-top:18px}.yr div{height:16px;background:light-dark(#dddcd9,#333237);border-radius:3px}.yr i{display:block;height:100%;background:var(--blue);border-radius:3px}.yr span{text-align:right;font-size:14px}.yr b{font-stretch:125%}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -141,6 +146,7 @@ table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;
   <nav class="scroll" id="nav" aria-label="Main">
     <a href="#home">Look up a team</a>
     <a href="#trade">Check a trade</a>
+    <a href="#when">When to trade</a>
     <a href="#photos">Photos</a>
     <a href="#sales">Sales and trades</a>
     <a href="#nam">NAM scores</a>
@@ -215,6 +221,33 @@ table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;
     <h2 style="margin-top:40px">Real sales from these teams</h2>
     <p id="comp-p"></p>
     <ul class="sl" id="comp"></ul>
+  </div>
+</section>
+
+<section id="v-when" hidden>
+  <div class="band red">
+    <h1>When to trade</h1>
+    <p>A forecast for the next 12 months, from when things sold before and how the team has been doing.</p>
+    <form class="fil" id="wf">
+      <label for="w-q">Team<input id="w-q" list="names" autocomplete="off" placeholder="118" value="118"></label>
+      <label for="w-t">Item<select id="w-t"></select></label>
+      <label for="w-g">I want to<select id="w-g"><option value="sell">sell it for cash</option><option value="buy">buy it with cash</option><option value="swap">swap it for other merch</option></select></label>
+      <label for="w-s">Their next season<select id="w-s"><option value="0">about the same</option><option value="0.7">better</option><option value="-0.7">worse</option></select></label>
+      <label class="ck" for="w-c"><input type="checkbox" id="w-c">Robot drawing (CAD)</label>
+    </form>
+  </div>
+  <div class="band">
+    <div aria-live="polite"><h2 id="w-v">Loading</h2><p id="w-p"></p></div>
+    <div class="plot" id="w-f"></div>
+    <p class="key">Line: best guess. Shaded: likely range. Dotted: a month with no past auctions, so a guess from the months around it.</p>
+  </div>
+  <div class="band mat two">
+    <div><h2>What it sold for around each season</h2><p id="w-sp"></p><div class="plot" id="w-h"></div></div>
+    <div><h2>How the team has done</h2><p id="w-yp"></p><div class="yr" id="w-y"></div></div>
+  </div>
+  <div class="band two">
+    <div><h2>How far to trust this</h2><p id="w-1"></p><p id="w-2"></p></div>
+    <div><h2>What a good season does</h2><p id="w-3"></p><p id="w-4"></p></div>
   </div>
 </section>
 
@@ -330,6 +363,10 @@ table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;
     <p>If a design is still in the team’s store, put the store price in the trade checker. Nobody should pay much more than that.</p>
     <h2 style="margin-top:36px">What is left out</h2>
     <p>Apart from photo credits, traders are not named, and their sheets are not linked. Sales and trades from 2024 or earlier are not listed. Asking prices are not used at all, since asking is not selling.</p>
+    <h2 style="margin-top:36px">Why the forecast is careful</h2>
+    <p><a href="#when">When to trade</a> looks at the month of every auction and at each team’s seasons. Both patterns are weak, so the page says how weak and keeps the range wide.</p>
+    <div id="counted" hidden><h2 style="margin-top:36px">Visitor counts</h2>
+    <p>This page counts visits, which teams get looked up and which tools get used, with <a href="https://www.goatcounter.com">GoatCounter</a>. It also notes the country, browser, screen size and the site people came from. It uses no cookies and doesn’t record names, what you type or what is in your trades. Turn on “Do Not Track” in your browser and nothing is counted.</p></div>
     <h2 style="margin-top:36px">Want something taken down?</h2>
     <p>If a photo or a number here is yours and you would rather it wasn’t, tell the person who sent you this page, or <a href="https://github.com/oak9948/frc-merch-guide/issues">open an issue on GitHub</a>, and it will be removed.</p>
   </div>
@@ -346,7 +383,7 @@ table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;
 <footer class="band blue">
   <h2>FRC merch guide</h2>
   <p>Made by a trader, for traders. Not connected to FIRST or to any team. Prices are estimates from past sales and trades, and nobody has to honour them.</p>
-  <p><a href="#home">Look up a team</a><a href="#trade">Check a trade</a><a href="#photos">Photos</a><a href="#sales">Sales and trades</a><a href="#nam">NAM scores</a><a href="#about">How it works and credits</a></p>
+  <p><a href="#home">Look up a team</a><a href="#trade">Check a trade</a><a href="#when">When to trade</a><a href="#photos">Photos</a><a href="#sales">Sales and trades</a><a href="#nam">NAM scores</a><a href="#about">How it works and credits</a></p>
 </footer>
 <dialog id="dlg" aria-labelledby="d-h"></dialog>
 <div id="say" role="status" hidden></div>
