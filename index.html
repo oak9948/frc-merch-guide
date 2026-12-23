@@ -57,6 +57,7 @@ label{display:grid;gap:3px;font-size:14px;font-weight:600}
 @media(max-width:1300px){.say{padding-left:max(16px,3vw)}}
 .find{display:flex;gap:8px;margin-top:22px;max-width:460px}.find label{flex:1}
 .find input{height:64px;border:0;background:#fff;color:#18181b;font-size:clamp(20px,3vw,28px);font-weight:800;font-stretch:125%;padding-inline:14px}
+@media(max-width:480px){.find input::placeholder{font-size:16px}}
 .find .btn{align-self:end;height:64px;background:#18181b!important;color:#fff!important}
 .quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}.quick a{min-height:44px;display:inline-flex;align-items:center;font-size:18px}
 .wall{position:relative;min-height:clamp(300px,46vw,560px);cursor:pointer;overflow:hidden}
@@ -114,6 +115,7 @@ label{display:grid;gap:3px;font-size:14px;font-weight:600}
 .it .t{font-weight:800;font-stretch:125%;font-size:20px}
 .it :focus-visible{outline-color:var(--link)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:40px;border:1px solid var(--line);background:none;padding:0 11px;font-size:14px;cursor:pointer;border-radius:20px}
+.chips a{min-height:44px;display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;font-size:15px;font-weight:600;text-decoration:none;border-radius:22px}.chips a:hover{border-color:var(--ink)}.band>.chips{margin-top:16px}
 .chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .v{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}.v b{font-stretch:125%;font-weight:800;font-size:22px}
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px;font-weight:600;text-decoration:underline}
@@ -144,7 +146,7 @@ table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;
 <header>
   <a class="logo" href="#home">FRC merch guide</a>
   <nav class="scroll" id="nav" aria-label="Main">
-    <a href="#home">Look up a team</a>
+    <a href="#home">Look up</a>
     <a href="#trade">Check a trade</a>
     <a href="#when">When to trade</a>
     <a href="#photos">Photos</a>
@@ -159,9 +161,9 @@ table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;
   <div class="hero">
     <div class="say">
       <h1>What is that shirt worth?</h1>
-      <p>Look up a team to see photos of its merch, what it has sold for, and what people have traded for it.</p>
+      <p>Look up a team, or one item like “2910 2023 CAD”, to see photos, what it has sold for, and what people have traded for it.</p>
       <form class="find" data-find>
-        <label for="q">Team number or name<input id="q" list="names" autocomplete="off" placeholder="118" enterkeyhint="search"></label>
+        <label for="q">Team or item<input id="q" list="names" autocomplete="off" placeholder="2910 2023 CAD" enterkeyhint="search"></label>
         <button class="btn">Look up</button>
       </form>
       <p id="q-no" role="status" hidden></p>
@@ -202,6 +204,8 @@ table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;
 </section>
 
 <section id="v-team" hidden></section>
+
+<section id="v-item" hidden></section>
 
 <section id="v-trade" hidden>
   <div class="band" style="padding-bottom:24px">
@@ -359,7 +363,7 @@ table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;
 <div class="band mat two">
   <div>
     <h2>What it can’t know</h2>
-    <p>How worn your shirt is, how badly the other person wants it, or whether the team still sells it new. An auction right after another big one also runs cheaper.</p>
+    <p>How worn your shirt is, how badly the other person wants it, or whether the team still sells it new. It also doesn’t know the year of a design, so 2022 and 2023 shirts of the same kind get the same estimate. An auction right after another big one also runs cheaper.</p>
     <p>If a design is still in the team’s store, put the store price in the trade checker. Nobody should pay much more than that.</p>
     <h2 style="margin-top:36px">What is left out</h2>
     <p>Apart from photo credits, traders are not named, and their sheets are not linked. Sales and trades from 2024 or earlier are not listed. Asking prices are not used at all, since asking is not selling.</p>
@@ -383,7 +387,7 @@ table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;
 <footer class="band blue">
   <h2>FRC merch guide</h2>
   <p>Made by a trader, for traders. Not connected to FIRST or to any team. Prices are estimates from past sales and trades, and nobody has to honour them.</p>
-  <p><a href="#home">Look up a team</a><a href="#trade">Check a trade</a><a href="#when">When to trade</a><a href="#photos">Photos</a><a href="#sales">Sales and trades</a><a href="#nam">NAM scores</a><a href="#about">How it works and credits</a></p>
+  <p><a href="#home">Look up</a><a href="#trade">Check a trade</a><a href="#when">When to trade</a><a href="#photos">Photos</a><a href="#sales">Sales and trades</a><a href="#nam">NAM scores</a><a href="#about">How it works and credits</a></p>
 </footer>
 <dialog id="dlg" aria-labelledby="d-h"></dialog>
 <div id="say" role="status" hidden></div>
