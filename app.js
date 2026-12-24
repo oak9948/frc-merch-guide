@@ -9,7 +9,8 @@ const plural=(n,one,many)=>`${n.toLocaleString('en-US')} ${n===1?one:many||one+'
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const when=m=>!m?'':m.length<7?m:MON[+m.slice(5)-1]+' '+m.slice(0,4);
 const THIS=new Date().getFullYear();
-const teams=t=>String(t).match(/\d+/g)||[];
+// EVENTS holds names like 2024MNstate or event:Worlds 2022 (filled in load()), so their numbers aren't taken for teams
+const EVENTS=new Set(),teams=t=>EVENTS.has(t)?[]:String(t).match(/\d+/g)||[];
 const isTeam=t=>/^\d+(x\d+)*$/.test(t);
 
 // what the price model knows
@@ -60,7 +61,7 @@ const NAM_ADD={hoodie:2,jacket:2,sweater:2,pants:2,hat:1,polo:1};
 const one=v=>String(Math.round(v*10)/10);
 const namPrice=n=>Math.exp(M.perNam[0]+M.perNam[1]*Math.min(12,n)),NAM_R=1.5;
 const teamNam=id=>{const ts=teams(id).sort((a,b)=>a-b),own=M.nam[ts.join('x')];if(own)return own[0];return ts.length>1?Math.max(0,...ts.map(t=>M.nam[t]?M.nam[t][0]+1:0)):0};
-const namOf=it=>{if(+it.nam>0)return+it.nam;if(it.type==='cash'||it.type==='small')return 0;const n=teamNam(it.team);return n?Math.max(1,Math.min(12,n+(NAM_ADD[it.type]||0)+(it.flags.includes('teamonly')?1:0)-(it.flags.includes('worn')?1:0))):0};
+const namOf=it=>{if(+it.nam>0)return Math.min(12,+it.nam);if(it.type==='cash'||it.type==='small')return 0;const n=teamNam(it.team);return n?Math.max(1,Math.min(12,n+(NAM_ADD[it.type]||0)+(it.flags.includes('teamonly')?1:0)-(it.flags.includes('worn')?1:0))):0};
 function price(it){
   const qty=Math.max(1,+it.qty||1);
   if(it.type==='cash')return{v:Math.max(0,+it.own||0),say:'Cash'};
@@ -97,7 +98,7 @@ function openPhoto(p){
   const sold=D.sales.filter(s=>s.code===p.code);
   $('dlg').innerHTML=`<button class="xx" type="button" data-close aria-label="Close">×</button><div class="dp">${pic(p)}</div>
   <div class="dx"><h2 id="d-h">${esc(p.team)} ${esc(tname(p.team))}</h2><p><b>${esc(what(p))}</b>${p.words?'. '+esc(p.words[0].toUpperCase()+p.words.slice(1)):''}.</p>
-  ${sold.map(s=>`<p>Sold for <b>${usd(s.price)}</b>${s.size?', size '+esc(s.size):''}, ${when(s.month)}.</p>`).join('')}
+  ${sold.map(s=>`<p>Sold for <b>${usd(s.price)}</b>${s.size==='OS'?', one size':s.size?', size '+esc(s.size):''}, ${when(s.month)}.</p>`).join('')}
   <p><small>Photo: ${esc(D.credits[p.src][0])}</small></p>
   <div class="acts">${isTeam(p.team)?`<button class="btn" type="button" data-put="give" data-from="${p.i}">I would give this</button><button class="btn" type="button" data-put="get" data-from="${p.i}">I would get this</button>${p.year&&p.type!=='other'?`<a class="btn alt" href="#${esc(itemLink({team:p.team,year:p.year,type:COUNTS_AS[p.type]||p.type,flags:p.cad?['cad']:[]}))}">Look up this item</a>`:''}<a class="btn alt" href="#team-${esc(p.team)}">More from ${esc(p.team)}</a>`:''}</div></div>`;
   if(!$('dlg').open)$('dlg').showModal();lazy($('dlg'))
@@ -107,7 +108,7 @@ let hush;const toast=t=>{$('say').textContent=t;$('say').hidden=false;clearTimeo
 const copyText=async(t,ok,then)=>{try{await navigator.clipboard.writeText(t)}catch{return toast('Copying was blocked by the browser.')}then?.();toast(ok)};
 
 /* ---------- lists used on several pages ---------- */
-const saleRow=s=>`<li>${bp(s.team)}<div>${s.photo!=null?`<button type="button" class="lk" data-p="${s.photo}">${esc(s.item)}</button>`:`<b>${esc(s.item)}</b>`}<small>${esc([s.size?'Size '+s.size:'',when(s.month)].filter(Boolean).join(', '))}</small></div><strong>${usd(s.price)}</strong></li>`;
+const saleRow=s=>`<li>${bp(s.team)}<div>${s.photo!=null?`<button type="button" class="lk" data-p="${s.photo}">${esc(s.item)}</button>`:`<b>${esc(s.item)}</b>`}<small>${esc([s.size==='OS'?'One size':s.size?'Size '+s.size:'',when(s.month)].filter(Boolean).join(', '))}</small></div><strong>${usd(s.price)}</strong></li>`;
 const thing=(x,c)=>{const[t,ty,size,year,tags,q]=x;return`<p>${bp(t==='none'||t==='?'?'':t,c)} ${esc([year,TY[ty]?TY[ty].replace('Jacket or zip-up','Jacket').replace('Pins and small things','Small thing'):'Item'].filter(Boolean).join(' '))}${esc([size&&size!=='?'?' '+size:'',...(tags||[]).map(g=>', '+(TAG[g]||g))].join(''))}${q>1?` ×${+q}`:''}</p>`};
 const tradeRow=t=>`<li><div>${t.a.map(x=>thing(x,'')).join('')}${t.ca?`<p><b>${usd(t.ca)}</b> cash</p>`:''}</div><div>${t.b.map(x=>thing(x,'b')).join('')}${t.cb?`<p><b>${usd(t.cb)}</b> cash</p>`:''}</div><small>${t.year>THIS?`Agreed, hand-over in ${t.year}`:t.year}</small></li>`;
 const has=id=>{const ts=teams(id);return x=>{const a=teams(x);return ts.every(t=>a.includes(t))}};
@@ -142,6 +143,9 @@ let sum='';
 const summary=(name,rows,sales,hash,each)=>[name,...rows.map(r=>`${rows.length>1?r.name+': p':'P'}robably worth ${range(r)}`),sales.length?'Sold for '+sales.slice(0,3).map(s=>`${usd(s.price)} (${[each&&(teams(s.team).length>1?s.team+' ':'')+s.item,s.size,when(s.month)].filter(Boolean).join(', ')})`).join(', '):'No sales on record',PAGE()+'#'+hash].join('\n');
 const copySum='<button class="btn alt" type="button" data-sum>Copy as text</button>';
 
+// a collab of three or four teams has to fit its column too
+const numFit=id=>id.length>5?`font-size:min(clamp(40px,8vw,92px),${(118/id.length).toFixed(2)}cqi)`:'';
+
 /* ---------- one team ---------- */
 function team(id){
   const mine=has(id),ts=teams(id),photos=D.photos.filter(p=>mine(p.team)),sales=D.sales.filter(s=>mine(s.team)),trades=D.trades.filter(t=>[...t.a,...t.b].some(x=>mine(x[0])));
@@ -151,15 +155,15 @@ function team(id){
   const rows=[];for(const k in TY)if(kinds.has(k)&&k!=='small'){const p=price(item(id,k));rows.push({name:TY[k],...p});if(k==='shirt'&&(photos.some(x=>x.cad)||sales.some(s=>s.cad)))rows.push({name:'T-shirt with a robot drawing',...price(item(id,k,{flags:['cad']}))})}
   const nick=(name.toLowerCase().match(/[a-z]{4,}/g)||[]).filter(x=>x!=="team"&&x!=="robotics"),fit=p=>(p.team===id?3:0)+(p.type==="shirt"?2:0)+(p.w>p.h?1:0)+(p.cad?0:.5)+(p.words.includes(ts[0])||nick.some(x=>p.words.toLowerCase().includes(x))?3:0);
   const face=photos.slice().sort((a,b)=>fit(b)-fit(a))[0],chips=itemChips(id);
-  $('v-team').innerHTML=`<div class="band red"><div class="th"><div><h1 tabindex="-1"><span class="num" style="${id.length>5?'font-size:clamp(40px,8vw,92px)':''}">${esc(id)}</span><br>${esc(name||'No name on file')}</h1>
-  <p>${w>=0?`On ${D.wanted[w][1]} of ${D.n.wishlists} wishlists${w<20?`, number ${w+1} of all teams`:''}.`:'Not on any wishlist we have.'} ${plural(photos.length,'photo')}, ${plural(sales.length,'sale')} and ${plural(trades.length,'trade')} here.${nm?` Traders score its plain shirt <a href="#nam">NAM ${one(nm[0])}</a>.`:''}</p>
+  $('v-team').innerHTML=`<div class="band red"><div class="th"><div><h1 tabindex="-1"><span class="num" style="${numFit(id)}">${esc(id)}</span><br>${esc(name||'No name on file')}</h1>
+  <p>${w>=0?`On ${D.wanted[w][1]} of ${D.n.wishlists} wishlists${w<20?`, number ${w+1} of all teams`:''}.`:`At most 1 of ${D.n.wishlists} wishlists asks for it.`} ${plural(photos.length,'photo')}, ${plural(sales.length,'sale')} and ${plural(trades.length,'trade')} here.${nm?` Traders score its plain shirt <a href="#nam">NAM ${one(nm[0])}</a>.`:''}</p>
   <form class="find" data-find><label for="q2">Look up something else<input id="q2" list="names" autocomplete="off" placeholder="2910 2023 CAD" enterkeyhint="search"></label><button class="btn">Look up</button></form></div>
   ${face?`<button type="button" data-p="${face.i}">${pic(face)}</button>`:''}</div></div>
   ${chips?`<div class="band mat"><h2>Pick one item</h2>${chips}</div>`:''}
   <div class="band two"><div><h2>What it is probably worth</h2><p>Size M or L, in good shape, at prices from late 2026. The bar is the likely range and the mark is the best guess.</p><div>${bars(rows.map(r=>({...r,text:range(r),note:r.say})))}</div><div class="acts"><button class="btn" type="button" data-use="${esc(id)}">Check a trade with ${esc(id)}</button><a class="btn alt" href="#when" data-when="${esc(id)}">When to trade it</a>${copySum}</div></div>
-  <div><h2>What it sold for</h2>${sales.length?`<ul class="sl" style="grid-template-columns:minmax(0,1fr)">${sales.slice().sort((a,b)=>b.month.localeCompare(a.month)||b.price-a.price).slice(0,14).map(saleRow).join('')}</ul>${sales.length>14?`<div class="acts"><a class="btn alt" href="#sales" data-sales="${esc(id)}">See all ${sales.length} sales</a></div>`:''}`:'<p>No sales of this team on record yet.</p>'}${older?'<p><small>Sales from before 2025 count towards the price but are not listed.</small></p>':''}</div></div>
+  <div><h2>What it sold for</h2>${sales.length?`<ul class="sl" style="grid-template-columns:minmax(0,1fr)">${sales.slice().sort((a,b)=>b.month.localeCompare(a.month)||b.price-a.price).slice(0,14).map(saleRow).join('')}</ul>${sales.length>14?`<div class="acts"><a class="btn alt" href="#sales" data-sales="${esc(id)}">See all ${sales.length} sales</a></div>`:''}`:'<p>No sales of this team on record yet.</p>'}${older?'<p><small>Some sales count towards the price but are not listed here, such as those from before 2025.</small></p>':''}</div></div>
   ${photos.length?`<div class="band mat"><h2>${plural(photos.length,'photo')}</h2><div class="gal">${photos.map(ph).join('')}</div></div>`:''}
-  ${trades.length?`<div class="band"><h2>What it was traded for</h2><p>Red is one side, blue is the other. Newest first.</p><ul class="tl">${trades.slice(0,40).map(tradeRow).join('')}</ul>${trades.length>40?`<div class="acts"><a class="btn alt" href="#sales" data-sales="${esc(id)}">See all ${trades.length} trades</a></div>`:''}</div>`:''}`;
+  ${trades.length?`<div class="band"><h2>What it was traded for</h2><p>Red is one side, blue is the other. Newest first.</p><ul class="tl">${trades.slice(0,40).map(tradeRow).join('')}</ul>${trades.length>40?`<div class="acts"><a class="btn alt" href="#sales" data-sales="${esc(id)}" data-trades>See all ${trades.length} trades</a></div>`:''}</div>`:''}`;
   sum=summary(`${id} ${name}`.trim(),rows,sales.slice().sort((a,b)=>b.month.localeCompare(a.month)||b.price-a.price),'team-'+id,1);lazy($('v-team'));document.title=`${id} ${name} merch, FRC merch guide`
 }
 
@@ -170,6 +174,14 @@ const SAY={shirt:'shirt',shirts:'shirt',tshirt:'shirt',tshirts:'shirt',tee:'shir
 const SIZE={xs:'xs',youth:'xs',s:'s',small:'s',m:'',medium:'',l:'',large:'',xl:'xl','2xl':'2xl',xxl:'2xl','3xl':'2xl'};
 const SKIP=new Set(['the','in','of','a','an','and','with','for','from','on','team','frc','merch','size','design','version']);
 const plain=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').toLowerCase().replace(/\bgray\b/g,'grey').replace(/tie[- ]dye/g,'tiedye').replace(/(1\/4|quarter)[- ]?zip/g,'quarterzip').replace(/zip[- ]up/g,'zipup').replace(/long[- ]sleeves?/g,'longsleeve').replace(/crew[- ]neck/g,'crewneck').replace(/button[- ]up/g,'buttonup').replace(/\bt[- ]shirt/g,'tshirt').replace(/\b(\d{1,2}) ?(?:years?|yrs?|th|st|nd|rd)\b(?: anniversary)?/g,'$1yr');
+// one spelling for each search word: hats and hat, tees and T-shirts, hoody and hoodie
+const ROOT={tee:'tshirt',hoody:'hoodie',hoodys:'hoodie',pullover:'hoodie',crew:'crewneck'};
+const root=w=>{const s=/^[a-z]{2,}[^s]s$/.test(w)?w.slice(0,-1):w;return ROOT[s]||s};
+// "team 118" and "frc 118" mean 118
+const noTeam=l=>l.filter((w,i)=>!(/^(team|frc)$/.test(w)&&/^\d/.test(l[i+1]||'')));
+// short words have to be whole words, or "hat" would find "hatch"
+const plainIn=(w,t)=>/^(hat|cap|pin|tee|xs|s|m|l|xl)$/.test(w)?new RegExp('\\b'+w+'s?\\b').test(t):t.includes(w),wordIn=(w,t)=>plainIn(w,t)||plainIn(root(w),t);
+for(const o of[SAY,SIZE,ROOT])Object.setPrototypeOf(o,null);
 const isYear=t=>/^\d{4}$/.test(t)&&+t>=1992&&+t<=THIS+2;
 function readItem(id,tokens){
   const it={team:id,year:'',type:'',flags:[],size:null,words:[]},name=plain(tname(id)).match(/[a-z0-9]+/g)||[],colour=c=>D.photos.some(p=>p.colour===c);
@@ -194,7 +206,7 @@ const itemLink=it=>'item-'+[it.team,it.year,...(it.flags||[]),it.type==='small'?
 const itemName=it=>[it.year,...it.words.map(w=>w==='tiedye'?'tie-dye':w.replace(/^(\d+)yr$/,'$1 years')),...it.flags.map(f=>f==='cad'?'CAD':f==='anniv'?'anniversary':f),it.type?TY[it.type].replace('Pins and small things','Small thing'):it.year||it.flags.length||it.words.length?'merch':'Any item'].filter(Boolean).join(' ')+(it.size?', size '+(it.size.length>3?it.size:it.size.toUpperCase()):'');
 // what someone typed: a link to a team, an item or a photo search. '' if nothing fits
 function lookUp(v){
-  const text=plain(v),lead=text.match(/^\s*(?:(?:frc|team)\s+)*#?(\d{1,5}(?:\s*[x&+\/]\s*\d{1,5})*)(?![\da-z])/),toks=t=>t.match(/[a-z0-9]+/g)||[];
+  const text=plain(v).replace(/(\d)([a-z]{3,})/g,(m,n,w)=>w in SAY?n+' '+w:m),lead=text.match(/^\s*(?:(?:frc|team)\s+)*#?(\d{1,5}(?:\s*[x&+\/]\s*\d{1,5})*)(?![\da-z])/),toks=t=>t.match(/[a-z0-9]+/g)||[];
   if(lead){
     let id=lead[1].replace(/\s*[x&+\/]\s*/g,'x'),after=text.slice(lead[0].length).trim(),full=plain(NAME[id]||'');
     if(full&&after.startsWith(full))after=after.slice(full.length);
@@ -203,15 +215,16 @@ function lookUp(v){
     if(isYear(id)){const k=rest.findIndex(t=>/^\d+(x\d+)*$/.test(t)&&!isYear(t)&&NAME[teams(t)[0]]&&t.length>2);if(k>=0){const y=id;id=rest[k];rest.splice(k,1,y)}}
     const it=readItem(id,rest);return bare(it)?'team-'+it.team:itemLink(it)
   }
-  const whole=find(v);if(whole)return'team-'+whole;
-  const t=toks(text),num=t.findIndex(x=>/^\d+(x\d+)*$/.test(x)&&!isYear(x)&&x.length>2&&NAME[teams(x)[0]]);
+  const t=toks(text),colours=new Set(D.photos.map(p=>p.colour)),kind=x=>x in SAY||x in SIZE||colours.has(x)||isYear(x)||/^worlds?$/.test(x);
+  const whole=find(v);if(whole&&(!t.every(kind)||norm(tname(whole))===norm(v)))return'team-'+whole;
+  const num=t.findIndex(x=>/^\d+(x\d+)*$/.test(x)&&!isYear(x)&&x.length>2&&NAME[teams(x)[0]]);
   if(num>=0){const id=t.splice(num,1)[0],it=readItem(id,t);return bare(it)?'team-'+it.team:itemLink(it)}
   // a team name with something around it: try the longest run of words first
-  const colours=new Set(D.photos.map(p=>p.colour)),free=x=>!isYear(x)&&!(x in SAY)&&!(x in SIZE);
+  const free=x=>!isYear(x)&&!(x in SAY)&&!(x in SIZE)&&!/^worlds?$/.test(x);
   for(let n=t.length-1;n>0;n--)for(let i=0;i+n<=t.length;i++){const run=t.slice(i,i+n);if(/^\d/.test(run[0])||run.every(x=>colours.has(x))||!run.some(x=>free(x)&&!SKIP.has(x)&&x.length>3))continue;const id=find(run.join(' '));if(id&&/\D/.test(run.join(''))){const it=readItem(id,[...t.slice(0,i),...t.slice(i+n)]);return bare(it)?'team-'+id:itemLink(it)}}
   // a design name on its own, such as "juice in the bot"
   const w=t.filter(x=>!SKIP.has(x));if(!w.length)return'';
-  const hit=D.photos.filter(p=>w.every(x=>inText(x,p.text+' '+p.year+' '+plain(PT[p.type])+(p.cad?' cad':'')))),ids=new Set(hit.map(p=>p.team));
+  const hit=D.photos.filter(p=>w.every(x=>inText(x==='shirt'||x==='shirts'?'tshirt':root(x),p.text+' '+(isTeam(p.team)?'':plain(p.team)+' ')+p.year+' '+plain(PT[p.type])+(p.cad?' cad':'')))),ids=new Set(hit.map(p=>p.team));
   if(ids.size===1&&isTeam(hit[0].team))return itemLink(readItem(hit[0].team,w));
   if(ids.size){$('p-q').value=v.trim().toLowerCase();$('p-t').value=$('p-c').value='';$('p-cad').checked=false;shown=48;drawPhotos();notePhotos();return found.length?'photos':''}
   return''
@@ -248,7 +261,7 @@ function drawItem(it){
   const face=(photos.length?photos:photos2)[0],none=!photos.length&&!sales.length&&!trades.length,loose=[it.year&&'year',it.words.length&&'design'].filter(Boolean),as=`data-t="${it.type||kinds[0]||'shirt'}" data-f="${flags.join(',')}" data-z="${size}"`,chips=itemChips(id,itemLink({...it,size:null}));
   const list=(a,n)=>`<ul class="sl" style="grid-template-columns:minmax(0,1fr)">${a.slice(0,n).map(saleRow).join('')}</ul>${a.length>n?`<p><small>Newest ${n} of ${a.length}.</small></p>`:''}`,tlist=a=>`<ul class="tl">${a.slice(0,20).map(tradeRow).join('')}</ul>${a.length>20?`<p><small>Newest 20 of ${a.length}.</small></p>`:''}`;
   const could='One thing is different or not on record for these, such as the year, the robot drawing or a second team.';
-  $('v-item').innerHTML=`<div class="band red"><div class="th"><div><h1 tabindex="-1"><span class="num" style="${id.length>5?'font-size:clamp(40px,8vw,92px)':''}">${esc(id)}</span><br>${esc(label).replace('T-shirt','<span style="white-space:nowrap">T-shirt</span>')}</h1>
+  $('v-item').innerHTML=`<div class="band red"><div class="th"><div><h1 tabindex="-1"><span class="num" style="${numFit(id)}">${esc(id)}</span><br>${esc(label).replace('T-shirt','<span style="white-space:nowrap">T-shirt</span>')}</h1>
   <p>${name?`<a href="#team-${esc(id)}">${esc(name)}</a>. `:''}${none?'Nothing on record that is surely this item.':`${plural(photos.length,'photo')}, ${plural(sales.length,'sale')} and ${plural(trades.length,'trade')} of this item.`}${none&&(photos2.length||sales2.length||trades2.length)?' Some things below could be it.':''}</p>
   <form class="find" data-find><label for="q3">Look up something else<input id="q3" list="names" autocomplete="off" placeholder="2910 2023 CAD" enterkeyhint="search"></label><button class="btn">Look up</button></form></div>
   ${face?`<button type="button" data-p="${face.i}">${pic(face)}</button>`:''}</div></div>
@@ -263,17 +276,19 @@ function drawItem(it){
 
 /* ---------- trade checker ---------- */
 const copyOf=x=>JSON.parse(JSON.stringify(x));
+const BLANK=JSON.stringify(item());
 const EXAMPLE={give:[item('118'),item('4414')],get:[item('1678','hoodie')]};
 let S=copyOf(EXAMPLE),old=null;const KEY='frcguide-trade';
 // A trade as a link: #trade?give=118-shirt-cad_cash-20&get=1678-hoodie-xl. Reading one keeps only what the checker knows.
-const PAGE=()=>location.origin+location.pathname,AMOUNT={own:/^own(\d{1,5}(?:\.\d{1,2})?)$/,nam:/^nam(\d{1,2}(?:\.\d)?)$/,buy:/^buy(\d{1,5}(?:\.\d{1,2})?)$/};
-const packItem=it=>it.type==='cash'?'cash-'+(+it.own||0):[teams(it.team).join('x')||'any',it.type,...it.flags,it.size,it.qty>1?'x'+it.qty:'',...['own','nam','buy'].map(k=>it[k]!==''&&it[k]!=null&&+it[k]>=0?k+ +it[k]:'')].filter(Boolean).join('-');
+const PAGE=()=>location.origin+location.pathname,AMOUNT={own:/^own(\d{1,7}(?:\.\d{1,2})?)$/,nam:/^nam(\d{1,2}(?:\.\d{1,2})?)$/,buy:/^buy(\d{1,7}(?:\.\d{1,2})?)$/};
+const cents=v=>Math.round(100*Math.max(0,Math.min(9999999,+v||0)))/100;
+const packItem=it=>it.type==='cash'?'cash-'+cents(it.own):[teams(it.team).filter(t=>t.length<6).slice(0,10).join('x')||'any',it.type,...it.flags,it.size,it.qty>1?'x'+it.qty:'',...['own','nam','buy'].map(k=>it[k]!==''&&it[k]!=null&&+it[k]>=0?k+cents(it[k]):'')].filter(Boolean).join('-');
 const tradeLink=()=>`${PAGE()}#trade?give=${S.give.map(packItem).join('_')}&get=${S.get.map(packItem).join('_')}`;
 function readTrade(q){
   const side=n=>{const l=(q.match(new RegExp('(?:^|&)'+n+'=([^&]*)'))||[])[1];if(!l)return[];return l.split('_').slice(0,20).map(t=>{
     const[id,type,...rest]=t.split('-');
-    if(id==='cash')return/^\d{1,5}(\.\d{1,2})?$/.test(type)?item('','cash',{own:type}):null;
-    if(id!=='any'&&!/^\d{1,5}(x\d{1,5}){0,3}$/.test(id)||!Object.hasOwn(TY,type))return null;
+    if(id==='cash')return/^\d{1,7}(\.\d{1,2})?$/.test(type)?item('','cash',{own:type}):null;
+    if(id!=='any'&&!/^\d{1,5}(x\d{1,5}){0,9}$/.test(id)||!Object.hasOwn(TY,type))return null;
     const it=item(id==='any'?'':id,type);
     for(const r of rest){
       if(Object.hasOwn(FL,r)){if(!it.flags.includes(r))it.flags.push(r)}
@@ -346,9 +361,13 @@ const wholeTrade=()=>{if(!D||!tradeKeys().some(k=>!oldKeys.has(k[0])))return;con
   if(a.length&&b.length)did(`trade/whole/${a.map(x=>x[0]).join(',')}/for/${b.map(x=>x[0]).join(',')}`,`Whole trade: ${a.map(x=>x[1]).join(' and ')} for ${b.map(x=>x[1]).join(' and ')}`)};
 const noteTrade=()=>{settle('whole',wholeTrade,15000);settle('trade',()=>{if(!D)return;const l=tradeKeys().filter(k=>!oldKeys.has(k[0]));if(!l.length)return;l.forEach(k=>did(...k));const v=judge()[0];did('trade/result/'+v.toLowerCase().replace(/[^a-z]+/g,'-'),'Trade result: '+v)})};
 const keep=()=>{noteTrade();did('trade-changed','Put a trade in the checker');old=copyOf(S);$('undo').disabled=false};
-const put=(n,it)=>{keep();const e=JSON.stringify(S)===JSON.stringify(EXAMPLE);if(e)S={give:[],get:[]};S[n].push(it);drawTrade()};
+const put=(n,it)=>{keep();const e=JSON.stringify(S)===JSON.stringify(EXAMPLE);if(e)S={give:[],get:[]};else for(const k of['give','get'])S[k]=S[k].filter(x=>JSON.stringify(x)!==BLANK);S[n].push(it);drawTrade()};
 for(const n of['give','get']){
-  $(n).addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;noteTrade();did('trade-changed','Put a trade in the checker');const it=S[n][+e.target.closest('.it').dataset.i];let v=e.target.value;if(k==='team'){const m=v.match(/^\s*(\d+(?:x\d+)*)\s+\D/i);if(m)e.target.value=v=m[1]}it[k]=k==='qty'?Math.max(1,Math.min(20,+v||1)):v;nums()});
+  $(n).addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;noteTrade();did('trade-changed','Put a trade in the checker');const it=S[n][+e.target.closest('.it').dataset.i];let v=e.target.value;if(k==='team'){const m=v.match(/^\s*(\d+(?:x\d+)*)\s+\D/i);if(m)e.target.value=v=m[1]}const top={qty:20,nam:12}[k];
+    if(top&&+v>top){e.target.value=v=String(top);toast(k==='qty'?'20 is the most for one item.':'NAM goes up to 12.')}
+    else if(top!==undefined||['own','buy'].includes(k)){if(+v<0){e.target.value=v='';toast('That can’t be below zero.')}}
+    it[k]=k==='qty'?Math.max(1,Math.floor(+v)||1):v;nums()});
+  $(n).addEventListener('change',e=>{if(e.target.dataset.k==='qty')e.target.value=S[n][+e.target.closest('.it').dataset.i].qty});
   $(n).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.it').dataset.i;
     if(b.dataset.f){noteTrade();const f=S[n][i].flags,k=f.indexOf(b.dataset.f);k<0?f.push(b.dataset.f):f.splice(k,1);b.setAttribute('aria-pressed',k<0);nums();return}
     if('x'in b.dataset){keep();S[n].splice(i,1);drawTrade()}})
@@ -370,9 +389,9 @@ $('link').onclick=()=>copyText(tradeLink(),'Link copied. It includes any cash an
 let shown=48,found=[];
 const words=p=>`${p.team} ${tname(p.team)} ${PT[p.type]} ${p.colour} ${p.words} ${p.year} ${p.label} ${p.cad?'cad robot drawing':''}`.toLowerCase();
 // spelled as typed, or the way plain() writes it (gray and grey, tie dye, 30th and 30 years)
-const hits=(q,p,text)=>q.every(w=>/^\d+$/.test(w)&&!/^(19|20)\d\d$/.test(w)?teams(p.team).includes(w):text.includes(w));
+const hits=(q,p,text)=>q.every(w=>/^\d+$/.test(w)&&!/^(19|20)\d\d$/.test(w)?teams(p.team).includes(w):wordIn(w,text));
 function drawPhotos(){
-  const cut=v=>v.split(/[\s,]+/).filter(Boolean),raw=$('p-q').value.trim().toLowerCase(),q=cut(raw),q2=cut(plain(raw)).map(w=>/^[a-z]{4,}s$/.test(w)?w.slice(0,-1):w),t=$('p-t').value,c=$('p-c').value,cad=$('p-cad').checked;
+  const cut=v=>noTeam(v.replace(/#(?=\d)/g,'').split(/[\s,]+/).filter(Boolean)),raw=$('p-q').value.trim().toLowerCase(),q=cut(raw),q2=cut(plain(raw)),t=$('p-t').value,c=$('p-c').value,cad=$('p-cad').checked;
   found=D.photos.filter(p=>(!t||p.type===t)&&(!c||p.colour===c)&&(!cad||p.cad)&&(hits(q,p,p.find)||hits(q2,p,p.alt)));
   $('p-n').textContent=found.length?`${plural(found.length,'photo')}${found.length>shown?`, first ${shown} shown`:''}.`:'No photos match. Try fewer filters.';
   $('gal').innerHTML=found.slice(0,shown).map(ph).join('');$('p-more').hidden=found.length<=shown;lazy($('gal'))
@@ -384,15 +403,15 @@ const notePhotos=()=>settle('photos',()=>{if(!D)return;const q=$('p-q').value.to
   q.split(/[^a-z0-9-]+/).filter(w=>(/^[a-z-]{3,}$/.test(w)||/^(19|20)\d\d$/.test(w))&&indexWords().has(w)).forEach(w=>did('photos/word/'+w,'Photo search: '+w));
   if(t)did('photos/type/'+t,'Photo filter: '+PT[t]);if(c)did('photos/colour/'+c.replace(/\W+/g,'-'),'Photo filter: '+c);if($('p-cad').checked)did('photos/cad','Photo filter: robot drawings');
   if(!found.length)did('photos/none'+(id?'/'+id:''),'Photo search found nothing'+(id?': team '+id:''))});
-$('pf').addEventListener('input',()=>{notePhotos();did('photos-filtered','Searched or filtered photos');shown=48;drawPhotos()});$('pf').onsubmit=e=>e.preventDefault();
+$('pf').addEventListener('input',()=>{notePhotos();did('photos-filtered','Searched or filtered photos');shown=48;if(D)drawPhotos()});$('pf').onsubmit=e=>e.preventDefault();
 $('p-more').onclick=()=>{did('more/photos','Showed more photos');const n=shown;shown+=96;$('gal').insertAdjacentHTML('beforeend',found.slice(n,shown).map(ph).join(''));lazy($('gal'));$('p-more').hidden=found.length<=shown;$('p-n').textContent=`${plural(found.length,'photo')}${found.length>shown?`, first ${shown} shown`:''}.`;$('gal').children[n]?.focus()};
 
 /* ---------- sales and trades ---------- */
 let sN=36,tN=24;
 const thingText=x=>plain(`${tname(x[0])} ${TY[x[1]]||''} ${x[3]||''} ${(x[4]||[]).map(g=>g+' '+(TAG[g]||'')).join(' ')}`);
 function drawSales(){
-  const q=(plain($('s-q').value).match(/\d+(?:x\d+)+|[a-z0-9]+/g)||[]).flatMap(w=>/^\d+x/.test(w)?teams(w):[/^[a-z]{4,}s$/.test(w)?w.slice(0,-1):w]),t=$('s-t').value,o=$('s-o').value;
-  const mine=(id,text)=>q.every(w=>/^\d+$/.test(w)?teams(id).includes(w)||isYear(w)&&text.includes(w):text.includes(w));
+  const q=noTeam(plain($('s-q').value).match(/\d+(?:x\d+)+|[a-z0-9]+/g)||[]).flatMap(w=>/^\d+x\d/.test(w)?teams(w):[w]),t=$('s-t').value,o=$('s-o').value;
+  const mine=(id,text)=>q.every(w=>/^\d+$/.test(w)?teams(id).includes(w)||isYear(w)&&text.includes(w):wordIn(w,text));
   const s=D.sales.filter(x=>mine(x.team,x.text)&&(!t||x.type===t)).sort((a,b)=>o==='hi'?b.price-a.price:o==='lo'?a.price-b.price:b.month.localeCompare(a.month)||b.price-a.price);
   const tr=D.trades.filter(x=>[...x.a,...x.b].some(i=>mine(i[0],thingText(i))&&(!t||i[1]===t)));
   $('s-n').textContent=s.length?plural(s.length,'sale')+'. Underlined ones have a photo.':'No sales match.';
@@ -403,7 +422,7 @@ function drawSales(){
 const noteSales=()=>settle('sales',()=>{if(!D)return;const id=known($('s-q').value.replace(/\b(19|20)\d\d\b/g,' ')),t=$('s-t').value,o=$('s-o').value;
   if(id){did('sales/team/'+id,'Sales search: team '+id);if($('s-more').hidden&&!$('sales').children.length)did('sales/none/'+id,'No sales on record: team '+id)}
   if(t)did('sales/type/'+t,'Sales filter: '+TY[t]);if(o!=='new')did('sales/order/'+o,'Sales order: '+(o==='hi'?'highest first':'lowest first'))});
-$('sf').addEventListener('input',()=>{noteSales();did('sales-filtered','Searched or filtered sales');sN=36;tN=24;drawSales()});$('sf').onsubmit=e=>e.preventDefault();
+$('sf').addEventListener('input',()=>{noteSales();did('sales-filtered','Searched or filtered sales');sN=36;tN=24;if(D)drawSales()});$('sf').onsubmit=e=>e.preventDefault();
 $('s-more').onclick=()=>{did('more/sales','Showed more sales');sN+=72;drawSales()};$('t-more').onclick=()=>{did('more/trades','Showed more trades');tN+=48;drawSales()};
 $('want-more').onclick=()=>{did('more/wanted','Showed more wanted teams');wantN+=30;drawWant()};
 
@@ -463,7 +482,7 @@ function drawWhen(){
     let s=steps(top).map(n=>`<line class="g" x1="${L}" x2="${W}" y1="${y(n)}" y2="${y(n)}"/><text x="${L-8}" y="${y(n)+4}" text-anchor="end">$${n}</text>`).join('');
     s+=`<polygon class="bnd" points="${pt('hi').join(' ')} ${pt('lo').reverse().join(' ')}"/>`;
     for(let i=0;i<11;i++)s+=`<line class="ln${F[i].seen&&F[i+1].seen?'':' dash'}" x1="${x(i)}" y1="${y(F[i].v)}" x2="${x(i+1)}" y2="${y(F[i+1].v)}"/>`;
-    F.forEach((p,i)=>{const c=p===hi||p===lo||!i;s+=`<text x="${x(i)}" y="${B+20}" text-anchor="middle" class="${c?'k':''}">${MON[p.m-1]}</text>`;if(p.m===1||!i)s+=`<text x="${x(i)}" y="${B+37}" text-anchor="middle">${p.y}</text>`;if(p.m===4)s+=`<text x="${x(i)}" y="${B+37}" text-anchor="middle">champs</text>`;if(c)s+=`<circle cx="${x(i)}" cy="${y(p.v)}" r="6" fill="var(--ink)"/><text class="k" x="${x(i)}" y="${y(p.v)-13}" text-anchor="middle">${usd(p.v)}</text>`});
+    F.forEach((p,i)=>{const c=p===hi||p===lo||!i;s+=`<text x="${x(i)}" y="${B+20}" text-anchor="middle" class="${c?'k':''}">${MON[p.m-1]}</text>`;const under=[(p.m===1||!i)&&p.y,p.m===4&&'champs'].filter(Boolean).join(', ');if(under)s+=`<text x="${x(i)}" y="${B+37}" text-anchor="middle">${under}</text>`;if(c)s+=`<circle cx="${x(i)}" cy="${y(p.v)}" r="6" fill="var(--ink)"/><text class="k" x="${x(i)}" y="${y(p.v)-13}" text-anchor="middle">${usd(p.v)}</text>`});
     $('w-f').innerHTML=`<div class="scroll"><svg viewBox="0 0 ${W} ${H}" style="min-width:620px" role="img" aria-label="${esc(`Forecast for a ${nm}: ${F.map(p=>mname(p,1)+' '+usd(p.v)).join(', ')}`)}">${s}</svg></div>`
   }
   const same=t=>teams(t).sort().join('x'),cad=$('w-c').checked,sold=D.sales.filter(q=>same(q.team)===same(id)&&q.type===it.type&&(it.type!=='shirt'||!!q.cad===cad)&&q.month.length===7),h=seasonsOf(id),y0=2025,y1=new Date().getFullYear();
@@ -503,21 +522,32 @@ function about(){
 }
 
 /* ---------- moving around ---------- */
+const NOLOAD='The data didn’t load. Check your connection and reload the page.';let broken=false;
+const waitPage=(v,id)=>$('v-'+v).innerHTML=`<div class="band red" style="min-height:60vh"><h1><span class="num" style="${numFit(id)}">${esc(id)}</span></h1><p role="status">${broken?NOLOAD:'Loading…'}</p>${broken?'<div class="acts"><button class="btn" type="button" onclick="location.reload()">Reload</button></div>':''}</div>`;
+// Going back returns to the same place on the page. Each step in the browser's history gets a key, and places are kept by key.
+const places=new Map();let here='',goTo='';
+try{history.scrollRestoration='manual'}catch{}
 const VIEWS=['home','team','item','trade','when','photos','sales','nam','about'];
-function route(){
+function route(e){
+  const onTitle=document.activeElement?.tagName==='H1';if(here)places.set(here,scrollY);
   let h=location.hash.slice(1);const sent=h.startsWith('trade?')&&h.slice(6);if(sent!==false){h='trade';if(D){history.replaceState(null,'','#trade');openTrade(sent)}}
   const m=h.match(/^team-(\d+(?:x\d+)*)$/),I=h.match(/^item-(\d+(?:x\d+)*)((?:-[a-z0-9]+)+)$/),v=m?'team':I?'item':VIEWS.includes(h)&&h!=='team'&&h!=='item'?h:'home';
   if($('dlg').open)$('dlg').close();
   all('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
   all('#nav a').forEach(a=>{const on=a.getAttribute('href')===(v==='team'||v==='item'?'#home':'#'+v);if(on){a.setAttribute('aria-current','page');$('nav').scrollLeft=a.offsetLeft-$('nav').offsetLeft-70}else a.removeAttribute('aria-current')});
   document.title=v==='home'?'FRC merch guide':{team:m&&m[1]+' merch',item:I&&I[1]+' item',trade:'Check a trade',when:'When to trade',photos:'Photo index',sales:'Sales and trades',nam:'NAM scores',about:'How it works'}[v]+', FRC merch guide';
+  if(D)$('q-no').hidden=true;else if(m||I)waitPage(v,(m||I)[1]);
   if(D&&m)team(m[1]);
   if(D&&I)drawItem(readItem(I[1],I[2].slice(1).split('-')));
   if(D&&v==='photos'&&!$('gal').innerHTML)drawPhotos();
   if(D&&v==='sales')drawSales();
   if(D&&v==='when')drawWhen();
   if(h!==lastSeen&&(D||!I&&!m)){lastSeen=h;if(I)seenItem(readItem(I[1],I[2].slice(1).split('-')));else if(m){const id=known(m[1]);seen('/team/'+(id||'other'),id?`${id} ${tname(id)} merch, FRC merch guide`:'Other team, FRC merch guide')}else seen('/'+(v==='home'?'':v),document.title)}
-  scrollTo(0,0)
+  here=history.state?.k;if(!here){here=Date.now()+'-'+Math.random();history.replaceState({k:here},'')}
+  // screen readers hear the new page's title, and Tab carries on from there
+  if(e||onTitle){const t=$('v-'+v).querySelector('h1');if(t){t.tabIndex=-1;t.focus({preventScroll:true})}}
+  const y=places.get(here)||0;scrollTo(0,y);
+  if(goTo){$(goTo).scrollIntoView();goTo=''}
 }
 let lastSeen=null;
 // An item page counts as team, year, kind and size. Other words come from what someone typed, so they count only if the photo index uses them.
@@ -528,20 +558,21 @@ function seenItem(it){
 }
 const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
 function find(v){
-  const m=v.trim().match(/^#?(\d{1,5}(?:\s*[x&+/]\s*\d{1,5})*)/i);if(m)return m[1].replace(/\s*[x&+/]\s*/gi,'x');
+  const m=v.trim().match(/^#?(\d{1,5}(?:\s*[x&+/]\s*\d{1,5})*)(?!\d)/i);if(m)return m[1].replace(/\s*[x&+/]\s*/gi,'x');
   const q=norm(v);if(q.length<2)return'';
   const hit=D.teams.filter(t=>norm(t[1]).includes(q)).map(t=>[t[0],(norm(t[1])===q?1e6:0)+(D.wanted.find(w=>w[0]===t[0])?.[1]||0)*50+(M.team[t[0]]?.[1]||0)+(M.team[t[0]]?.[2]||0)]).sort((a,b)=>b[1]-a[1])[0];
   return hit?hit[0]:''
 }
-document.addEventListener('submit',e=>{const f=e.target.closest('[data-find]');if(!f)return;e.preventDefault();if(!D)return;const i=f.querySelector('input'),to=lookUp(i.value);if(to){did('found/search','Found a team by searching');$('q-no').hidden=true;i.value='';location.hash=to}else if(did('team-not-found','Looked up a team that is not here'),i.id==='q'){$('q-no').hidden=false;$('q-no').textContent=i.value.trim()?`Nothing here for “${i.value.trim()}”. Try the team number first, like 2910 2023 CAD.`:'Type a team number or name first.'}else toast('Nothing here for that. Try the team number first, like 2910 2023 CAD.')});
+for(const i of['v-trade','v-nam'])$(i).addEventListener('click',e=>{if(!D&&e.target.closest('button')){e.stopPropagation();toast(broken?NOLOAD:'Still loading. Try again in a moment.')}},true);
+document.addEventListener('submit',e=>{const f=e.target.closest('[data-find]');if(!f)return;e.preventDefault();if(!D)return toast(broken?NOLOAD:'Still loading. Try again in a moment.');const i=f.querySelector('input'),to=lookUp(i.value);if(to){did('found/search','Found a team by searching');$('q-no').hidden=true;i.value='';location.hash=to}else if(did('team-not-found','Looked up a team that is not here'),i.id==='q'){$('q-no').hidden=false;$('q-no').textContent=i.value.trim()?`Nothing here for “${i.value.trim()}”. Try the team number first, like 2910 2023 CAD.`:'Type a team number or name first.'}else toast('Nothing here for that. Try the team number first, like 2910 2023 CAD.')});
 document.addEventListener('click',e=>{
   if(!D)return;const t=e.target;let b;
   if(b=t.closest('[data-p]'))openPhoto(D.photos[+b.dataset.p]);
   else if(b=t.closest('[data-put]')){const p=D.photos[+b.dataset.from],f=p.cad?['cad']:[];if(/pride/i.test(p.words+p.label))f.push('pride');put(b.dataset.put,item(p.team,COUNTS_AS[p.type]||p.type,{flags:f}));$('dlg').close();toast(`Added to “You ${b.dataset.put}”. Open Check a trade to see it.`)}
   else if(b=t.closest('[data-use]')){put('get',item(b.dataset.use,b.dataset.t||'shirt',{flags:(b.dataset.f||'').split(',').filter(Boolean),size:b.dataset.z||''}));location.hash='trade'}
-  else if(b=t.closest('[data-when]')){$('w-q').value=b.dataset.when;if(b.dataset.t){if(b.dataset.t!=='small')$('w-t').value=b.dataset.t;$('w-c').checked=b.dataset.f.split(',').includes('cad')}picked=true;noteWhen()}
+  else if(b=t.closest('[data-when]')){$('w-q').value=b.dataset.when;if(b.dataset.t){if(b.dataset.t!=='small')$('w-t').value=b.dataset.t;$('w-c').checked=b.dataset.f.split(',').includes('cad')}else{$('w-t').value='shirt';$('w-c').checked=false}picked=true;noteWhen()}
   else if(t.closest('[data-sum]'))copyText(sum,'Copied. Paste it anywhere.',()=>did('summary-copied','Copied a price summary'));
-  else if(b=t.closest('[data-sales]')){$('s-q').value=b.dataset.sales;sN=36;tN=24}
+  else if(b=t.closest('[data-sales]')){$('s-q').value=b.dataset.sales;$('s-t').value='';$('s-o').value='new';sN=36;tN=24;if('trades'in b.dataset)goTo='t-n'}
   else if(t.closest('[data-close]')||t===$('dlg'))$('dlg').close()
 });
 addEventListener('hashchange',route);
@@ -551,10 +582,11 @@ const rec=(cols,rows)=>rows.map(r=>Object.fromEntries(cols.map((c,i)=>[c,r[i]]))
 async function load(){
   const f=['photos','sheets','sales','trades','wanted','teams','credits','model','wall','history'],g=await Promise.all(f.map(n=>fetch(`data/${n}.json`).then(r=>{if(!r.ok)throw Error(n);return r.json()}).catch(e=>{did('load-failed/'+n,'A data file did not load: '+n);if(n==='history')return{teams:{}};throw e})));
   const d=Object.fromEntries(f.map((n,i)=>[n,g[i]]));
+  [...d.photos.map(p=>p[1]),...d.sales.map(s=>s[1]),...d.trades.flatMap(t=>[...t[1],...t[2]].map(x=>x[0]))].forEach(t=>{if(!isTeam(t))EVENTS.add(t)});
   M=d.model;M.season=d.history.season;d.history=d.history.teams;d.teams.forEach(t=>NAME[t[0]]=t[1]);
   d.photos=rec(['code','team','type','cad','colour','words','year','src','s','x','y','w','h','label'],d.photos);d.photos.forEach((p,i)=>{p.i=i;p.find=words(p);p.alt=plain(p.find);p.text=plain(`${p.colour} ${p.words} ${p.label}`)});
   const at={};d.photos.forEach(p=>at[p.code]=p.i);
-  d.sales=rec(['month','team','item','type','size','price','code','cad'],d.sales);d.sales.forEach(s=>{s.photo=at[s.code]??null;s.text=plain(`${tname(s.team)} ${s.item} ${TY[s.type]||''} ${s.cad?'cad robot drawing':''} ${s.photo!=null?d.photos[s.photo].find:''}`)});
+  d.sales=rec(['month','team','item','type','size','price','code','cad'],d.sales);d.sales.forEach(s=>{s.photo=at[s.code]??null;s.text=plain(`${tname(s.team)} ${s.item} ${TY[s.type]||''} ${s.cad?'cad robot drawing':''} ${s.size} ${s.photo!=null?d.photos[s.photo].find:''}`)});
   d.trades=rec(['year','a','b','ca','cb'],d.trades);
   d.n={...M.n,photos:d.photos.length,sales:d.sales.length,trades:d.trades.length,teams:new Set([...d.photos.flatMap(p=>teams(p.team)),...d.sales.flatMap(s=>teams(s.team)),...d.trades.flatMap(t=>[...t.a,...t.b].flatMap(x=>teams(x[0])))]).size};
   D=d;
@@ -569,5 +601,5 @@ async function load(){
   if(counts.me)toast(location.hash==='#notme'?'Your visits from this browser are not counted.':'Your visits from this browser are counted again.')
 }
 route();
-load().catch(()=>{const t='The data didn’t load. Check your connection and reload the page.';$('q-no').hidden=false;$('q-no').textContent=t;$('p-n').textContent=t;$('s-p').textContent=t;$('verdict').textContent=t});
+load().catch(()=>{D=null;broken=true;$('q-no').hidden=false;for(const i of['q-no','p-n','s-p','verdict','w-v'])$(i).textContent=NOLOAD;route()});
 }
