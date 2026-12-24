@@ -17,5 +17,6 @@ This is a hobby project. It isn't connected to FIRST or to any team.
 ## Files
 
 - `index.html` and `app.js`: the page
-- `data/`: sales, trades, photo details and the price model
-- `p/`: the photos, packed into sheets
+- `data/`: sales, trades and the price model
+
+The photos are in their own repo, [frc-merch-photos](https://github.com/oak9948/frc-merch-photos), and the page reads them from there. That way new photos appear without a change to the site.

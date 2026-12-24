@@ -91,7 +91,9 @@ const what=p=>PT[p.type]+(p.cad?', robot drawing':'')+(p.year?', '+p.year:'');
 const alt=p=>`${p.team} ${PT[p.type]}${p.words?': '+p.words:''}`;
 const pic=p=>`<i class="crop" role="img" aria-label="${esc(alt(p))}" ${crop(p)}></i>`;
 const ph=p=>`<button type="button" class="ph" data-p="${p.i}" style="--r:${(p.w/p.h).toFixed(3)}">${pic(p)}<span><b>${esc(p.team)}</b> ${esc(tname(p.team))}<br>${esc(what(p))}</span></button>`;
-const eye=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const c=e.target;c.style.backgroundImage=`url(p/${c.dataset.s.padStart(3,'0')}.jpg)`;eye.unobserve(c)}),{rootMargin:'400px'});
+// Photos live in their own repo, frc-merch-photos, next to this site. The checks add to it without touching the site.
+const PHOTOS='../frc-merch-photos/',NOPICS='The photos didn’t load. Reload the page to try again.',picCount=a=>D.noPics?'Photos didn’t load':plural(a.length,'photo');
+const eye=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const c=e.target;c.style.backgroundImage=`url(${PHOTOS}p/${c.dataset.s.padStart(3,'0')}.jpg)`;eye.unobserve(c)}),{rootMargin:'400px'});
 const lazy=r=>all('.crop[data-s]',r).forEach(c=>c.style.backgroundImage||eye.observe(c));
 function openPhoto(p){
   did('photo-opened','Opened a photo');did('photo/'+p.code,`Photo: ${p.team} ${what(p)}`);
@@ -126,6 +128,7 @@ function home(){
   const q=(a,f)=>{const i=(a.length-1)*f,l=Math.floor(i);return a[l]+(a[Math.min(l+1,a.length-1)]-a[l])*(i-l)};
   $('types').innerHTML=bars(Object.entries(by).filter(x=>x[1].length>=5).map(([k,a])=>{a.sort((x,y)=>x-y);const lo=q(a,.25),v=q(a,.5),hi=q(a,.75);return{name:k==='cad'?'T-shirt with a robot drawing':TY[k],lo,v,hi,text:usd(v),note:`${usd(lo)} to ${usd(hi)}, ${plural(a.length,'sale')}`}}).sort((x,y)=>y.v-x.v));
   $('tops').innerHTML=D.sales.filter(s=>s.photo!=null).sort((x,y)=>y.price-x.price).slice(0,8).map(s=>{const p=D.photos[s.photo],r=p.w/p.h;return`<button type="button" class="top" data-p="${s.photo}"><span class="fr"><i class="crop" role="img" aria-label="${esc(alt(p))}" ${crop(p).replace('style="',`style="width:min(100%,${Math.round(210*r)}px);`)}></i></span><span class="big">${usd(s.price)}</span><span><b>${esc(s.team)} ${esc(tname(s.team))}</b><br><small>${esc(s.item)}, ${when(s.month)}</small></span></button>`}).join('');
+  if(D.noPics)$('tops').innerHTML=`<p>${NOPICS}</p>`;
   lazy($('tops'));
   const A=M.auctions,top=Math.max(...A.map(a=>a[3]));
   $('drop').innerHTML=A.map(([m,note,n,v])=>`<span>${esc(m)}${note?`<small>${esc(note)}</small>`:''}</span><div><i class="${note?'dn':''}" style="width:${100*v/top}%"></i></div><b>${usd(v)}</b>`).join('')
@@ -156,7 +159,7 @@ function team(id){
   const nick=(name.toLowerCase().match(/[a-z]{4,}/g)||[]).filter(x=>x!=="team"&&x!=="robotics"),fit=p=>(p.team===id?3:0)+(p.type==="shirt"?2:0)+(p.w>p.h?1:0)+(p.cad?0:.5)+(p.words.includes(ts[0])||nick.some(x=>p.words.toLowerCase().includes(x))?3:0);
   const face=photos.slice().sort((a,b)=>fit(b)-fit(a))[0],chips=itemChips(id);
   $('v-team').innerHTML=`<div class="band red"><div class="th"><div><h1 tabindex="-1"><span class="num" style="${numFit(id)}">${esc(id)}</span><br>${esc(name||'No name on file')}</h1>
-  <p>${w>=0?`On ${D.wanted[w][1]} of ${D.n.wishlists} wishlists${w<20?`, number ${w+1} of all teams`:''}.`:`At most 1 of ${D.n.wishlists} wishlists asks for it.`} ${plural(photos.length,'photo')}, ${plural(sales.length,'sale')} and ${plural(trades.length,'trade')} here.${nm?` Traders score its plain shirt <a href="#nam">NAM ${one(nm[0])}</a>.`:''}</p>
+  <p>${w>=0?`On ${D.wanted[w][1]} of ${D.n.wishlists} wishlists${w<20?`, number ${w+1} of all teams`:''}.`:`At most 1 of ${D.n.wishlists} wishlists asks for it.`} ${picCount(photos)}, ${plural(sales.length,'sale')} and ${plural(trades.length,'trade')} here.${nm?` Traders score its plain shirt <a href="#nam">NAM ${one(nm[0])}</a>.`:''}</p>
   <form class="find" data-find><label for="q2">Look up something else<input id="q2" list="names" autocomplete="off" placeholder="2910 2023 CAD" enterkeyhint="search"></label><button class="btn">Look up</button></form></div>
   ${face?`<button type="button" data-p="${face.i}">${pic(face)}</button>`:''}</div></div>
   ${chips?`<div class="band mat"><h2>Pick one item</h2>${chips}</div>`:''}
@@ -262,7 +265,7 @@ function drawItem(it){
   const list=(a,n)=>`<ul class="sl" style="grid-template-columns:minmax(0,1fr)">${a.slice(0,n).map(saleRow).join('')}</ul>${a.length>n?`<p><small>Newest ${n} of ${a.length}.</small></p>`:''}`,tlist=a=>`<ul class="tl">${a.slice(0,20).map(tradeRow).join('')}</ul>${a.length>20?`<p><small>Newest 20 of ${a.length}.</small></p>`:''}`;
   const could='One thing is different or not on record for these, such as the year, the robot drawing or a second team.';
   $('v-item').innerHTML=`<div class="band red"><div class="th"><div><h1 tabindex="-1"><span class="num" style="${numFit(id)}">${esc(id)}</span><br>${esc(label).replace('T-shirt','<span style="white-space:nowrap">T-shirt</span>')}</h1>
-  <p>${name?`<a href="#team-${esc(id)}">${esc(name)}</a>. `:''}${none?'Nothing on record that is surely this item.':`${plural(photos.length,'photo')}, ${plural(sales.length,'sale')} and ${plural(trades.length,'trade')} of this item.`}${none&&(photos2.length||sales2.length||trades2.length)?' Some things below could be it.':''}</p>
+  <p>${name?`<a href="#team-${esc(id)}">${esc(name)}</a>. `:''}${none?'Nothing on record that is surely this item.':`${picCount(photos)}, ${plural(sales.length,'sale')} and ${plural(trades.length,'trade')} of this item.`}${none&&(photos2.length||sales2.length||trades2.length)?' Some things below could be it.':''}</p>
   <form class="find" data-find><label for="q3">Look up something else<input id="q3" list="names" autocomplete="off" placeholder="2910 2023 CAD" enterkeyhint="search"></label><button class="btn">Look up</button></form></div>
   ${face?`<button type="button" data-p="${face.i}">${pic(face)}</button>`:''}</div></div>
   <div class="band two"><div><h2>What it sold for</h2>${sales.length?list(sales,14):'<p>No sale on record that is surely this item.</p>'}${sales2.length?`<h3 style="margin-top:28px">Could be the same item</h3><p>${could}</p>${list(sales2,10)}`:''}</div>
@@ -393,7 +396,7 @@ const hits=(q,p,text)=>q.every(w=>/^\d+$/.test(w)&&!/^(19|20)\d\d$/.test(w)?team
 function drawPhotos(){
   const cut=v=>noTeam(v.replace(/#(?=\d)/g,'').split(/[\s,]+/).filter(Boolean)),raw=$('p-q').value.trim().toLowerCase(),q=cut(raw),q2=cut(plain(raw)),t=$('p-t').value,c=$('p-c').value,cad=$('p-cad').checked;
   found=D.photos.filter(p=>(!t||p.type===t)&&(!c||p.colour===c)&&(!cad||p.cad)&&(hits(q,p,p.find)||hits(q2,p,p.alt)));
-  $('p-n').textContent=found.length?`${plural(found.length,'photo')}${found.length>shown?`, first ${shown} shown`:''}.`:'No photos match. Try fewer filters.';
+  $('p-n').textContent=found.length?`${plural(found.length,'photo')}${found.length>shown?`, first ${shown} shown`:''}.`:D.noPics?NOPICS:'No photos match. Try fewer filters.';
   $('gal').innerHTML=found.slice(0,shown).map(ph).join('');$('p-more').hidden=found.length<=shown;lazy($('gal'))
 }
 // words are counted only if the photo index itself uses them
@@ -402,7 +405,7 @@ const notePhotos=()=>settle('photos',()=>{if(!D)return;const q=$('p-q').value.to
   if(id)did('photos/team/'+id,'Photo search: team '+id);
   q.split(/[^a-z0-9-]+/).filter(w=>(/^[a-z-]{3,}$/.test(w)||/^(19|20)\d\d$/.test(w))&&indexWords().has(w)).forEach(w=>did('photos/word/'+w,'Photo search: '+w));
   if(t)did('photos/type/'+t,'Photo filter: '+PT[t]);if(c)did('photos/colour/'+c.replace(/\W+/g,'-'),'Photo filter: '+c);if($('p-cad').checked)did('photos/cad','Photo filter: robot drawings');
-  if(!found.length)did('photos/none'+(id?'/'+id:''),'Photo search found nothing'+(id?': team '+id:''))});
+  if(!found.length&&!D.noPics)did('photos/none'+(id?'/'+id:''),'Photo search found nothing'+(id?': team '+id:''))});
 $('pf').addEventListener('input',()=>{notePhotos();did('photos-filtered','Searched or filtered photos');shown=48;if(D)drawPhotos()});$('pf').onsubmit=e=>e.preventDefault();
 $('p-more').onclick=()=>{did('more/photos','Showed more photos');const n=shown;shown+=96;$('gal').insertAdjacentHTML('beforeend',found.slice(n,shown).map(ph).join(''));lazy($('gal'));$('p-more').hidden=found.length<=shown;$('p-n').textContent=`${plural(found.length,'photo')}${found.length>shown?`, first ${shown} shown`:''}.`;$('gal').children[n]?.focus()};
 
@@ -580,8 +583,10 @@ addEventListener('hashchange',route);
 /* ---------- start ---------- */
 const rec=(cols,rows)=>rows.map(r=>Object.fromEntries(cols.map((c,i)=>[c,r[i]])));
 async function load(){
-  const f=['photos','sheets','sales','trades','wanted','teams','credits','model','wall','history'],g=await Promise.all(f.map(n=>fetch(`data/${n}.json`).then(r=>{if(!r.ok)throw Error(n);return r.json()}).catch(e=>{did('load-failed/'+n,'A data file did not load: '+n);if(n==='history')return{teams:{}};throw e})));
-  const d=Object.fromEntries(f.map((n,i)=>[n,g[i]]));
+  const f=['sales','trades','wanted','teams','model','wall','history'],pics=fetch(PHOTOS+'index.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('photos');return r.json()}).then(p=>{if(![p.photos,p.sheets,p.credits,p.names].every(Array.isArray))throw Error('photos');return p}).catch(()=>{did('load-failed/photos','The photo database did not load');return{photos:[],sheets:[],credits:[],names:[],noPics:true}}),g=await Promise.all(f.map(n=>fetch(`data/${n}.json`).then(r=>{if(!r.ok)throw Error(n);return r.json()}).catch(e=>{did('load-failed/'+n,'A data file did not load: '+n);if(n==='history')return{teams:{}};throw e})));
+  const{names,noPics,...pic}=await pics,d={...Object.fromEntries(f.map((n,i)=>[n,g[i]])),...pic,noPics};
+  // a team that is new in the photos may not be in the site's own list yet
+  const listed=new Set(d.teams.map(t=>String(t[0])));names.forEach(t=>listed.has(String(t[0]))||d.teams.push(t));d.teams.sort((a,b)=>a[0]-b[0]);
   [...d.photos.map(p=>p[1]),...d.sales.map(s=>s[1]),...d.trades.flatMap(t=>[...t[1],...t[2]].map(x=>x[0]))].forEach(t=>{if(!isTeam(t))EVENTS.add(t)});
   M=d.model;M.season=d.history.season;d.history=d.history.teams;d.teams.forEach(t=>NAME[t[0]]=t[1]);
   d.photos=rec(['code','team','type','cad','colour','words','year','src','s','x','y','w','h','label'],d.photos);d.photos.forEach((p,i)=>{p.i=i;p.find=words(p);p.alt=plain(p.find);p.text=plain(`${p.colour} ${p.words} ${p.label}`)});
