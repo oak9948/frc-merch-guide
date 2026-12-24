@@ -633,6 +633,8 @@
 ["D-503","2056","shirt",0,"blue","2056 with red maple leaf gear, front only","",25,170,0,0,393,509,""],
 ["D-504","2056","shirt",0,"blue","2056 with red maple leaf gear, front only, lighter blue","",25,170,1200,0,415,482,""],
 ["D-505","2056","shirt",0,"blue","small 2056 maple leaf gear logo on chest, front only","",25,170,796,0,400,500,""],
+["D-613","2056","shirt",0,"blue","back of THE STREAK shirt, 2056 with red maple leaf gear, thank-you list of wins 2007 to 2016","2016",58,185,388,0,447,447,"2016"],
+["D-614","2056","shirt",0,"blue","front of THE STREAK shirt, large red 23, 2007-2016","2016",58,185,1290,0,449,446,"2016"],
 ["P0259","2075","shirt",0,"black","purple and green puzzle question mark, sponsors on back","",9,36,481,600,550,364,""],
 ["D-94","2083","shirt",0,"black","BLITZ Great Wave with lightning bolt","",63,113,859,0,447,447,""],
 ["A213","2096","shirt",1,"black","small yellow logo, Roboactive 2096 robot drawing on back","2024",1,36,0,600,477,420,""],
@@ -1285,6 +1287,9 @@
 ["D-542","FIRST","shirt",0,"gray","Infinite Recharge, city skyline","",28,175,0,0,419,478,""],
 ["D-561","FIRST","shirt",0,"gray","Rebuilt game logo, presented by Haas","",6,178,0,0,408,490,""],
 ["D-564","FIRST","shirt",0,"gray","Rebuilt game logo, folded","",25,178,455,494,461,434,""],
+["D-616","Worlds","shirt",0,"navy","FIRST Championship 2015 St. Louis, robot hand holding a gear, program logos on gears","2015",7,185,0,525,449,445,"2015"],
+["D-617","Worlds","shirt",0,"black","front, FIRST Stronghold Championship St. Louis 2016, castle tower and flags","2016",7,185,839,0,447,447,"2016"],
+["D-618","Worlds","shirt",0,"black","back of the 2016 Stronghold Championship shirt, More Than Robots with a gear and circuit lines","2016",7,185,453,525,461,434,"2016"],
 ["A011","118","longsleeve",0,"green","Twister tornado logo, Robonauts down the sleeve","",1,72,0,0,336,596,"Twister"],
 ["A030","118","longsleeve",0,"blue","Artemis moon logo, Robonauts down the sleeve","",1,72,340,0,336,596,"Artemis"],
 ["P0048","118","longsleeve",0,"black","ROBONAUTS 118 with red swoosh and stars","",8,72,734,1434,730,274,""],
@@ -1837,5 +1842,6 @@
 ["D-436","FIRST","other",0,"cream","round Aerial Assist pin, FIRST Robotics Competition 2014","2014",44,162,382,0,397,504,"Small item 2014"],
 ["D-437","FIRST","other",0,"white","Breakaway pin, FIRST Robotics Competition 2010","2010",44,162,0,938,579,346,"Small item 2010"],
 ["D-438","FIRST","other",0,"blue and orange","Rebound Rumble pin with basketballs and a hoop","",44,162,1045,533,550,364,"Small item"],
-["D-468","FIRST","other",0,"white","Logo Motion pin with red triangle, white circle and blue square","",7,167,570,1117,608,329,"Small item"]
+["D-468","FIRST","other",0,"white","Logo Motion pin with red triangle, white circle and blue square","",7,167,570,1117,608,329,"Small item"],
+["D-615","FIRST","other",0,"teal and black","Decode pin with a sundial, presented by RTX, 2025-2026","",44,185,0,0,384,521,"Small item"]
 ]
